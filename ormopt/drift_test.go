@@ -12,7 +12,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 
-	"github.com/heojeongbo/calque/internal/protoc"
+	"github.com/heojeongbo/calque/calquetest"
 )
 
 // TestVendoredMatchesUpstream compares proto/calque/orm against the real
@@ -151,7 +151,7 @@ type shape struct {
 func shapeOf(t *testing.T, importPaths []string, files ...string) shape {
 	t.Helper()
 
-	fds, err := protoc.Compile(t.Context(), importPaths, files...)
+	fds, err := calquetest.Compile(t.Context(), importPaths, files...)
 	require.NoError(t, err)
 	return shapeOfFiles(fds)
 }

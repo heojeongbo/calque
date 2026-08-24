@@ -1,16 +1,14 @@
 package gotarget_test
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/heojeongbo/calque/backend/entsql"
+	"github.com/heojeongbo/calque/calquetest"
 	"github.com/heojeongbo/calque/gen"
-	"github.com/heojeongbo/calque/internal/protoc"
 	"github.com/heojeongbo/calque/ormcompat"
 	gotarget "github.com/heojeongbo/calque/target/gotarget"
 )
@@ -30,7 +28,7 @@ func generate(t *testing.T, cfgDoc string, files ...string) *gen.Output {
 		files = []string{"apptest.proto", "apptest_svc.proto"}
 	}
 
-	req, err := protoc.CompileRequest(t.Context(),
+	req, err := calquetest.CompileRequest(t.Context(),
 		[]string{"../../testdata/proto/valid", "../../testdata/proto/_upstream"}, param,
 		files...)
 	require.NoError(t, err)
@@ -59,42 +57,7 @@ const defaultConfig = "version: 1\ntargets:\n  - {target: go, backend: entsql}\n
 // UPDATE_GOLDEN=1 rewrites them; read the diff before committing it, because
 // the value of a golden is that it notices what you did not mean.
 func TestGolden(t *testing.T) {
-	out := generate(t, defaultConfig)
-	dir := "testdata/golden"
-
-	if os.Getenv("UPDATE_GOLDEN") != "" {
-		require.NoError(t, os.RemoveAll(dir))
-		for _, name := range out.Names() {
-			body, _ := out.Body(name)
-			path := filepath.Join(dir, name)
-			require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
-			require.NoError(t, os.WriteFile(path, body, 0o644))
-		}
-		t.Log("goldens rewritten")
-		return
-	}
-
-	for _, name := range out.Names() {
-		t.Run(name, func(t *testing.T) {
-			want, err := os.ReadFile(filepath.Join(dir, name))
-			require.NoError(t, err, "no golden for %s; run with UPDATE_GOLDEN=1", name)
-
-			body, _ := out.Body(name)
-			require.Equal(t, string(want), string(body))
-		})
-	}
-
-	var golden []string
-	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
-			return err
-		}
-		rel, _ := filepath.Rel(dir, path)
-		golden = append(golden, filepath.ToSlash(rel))
-		return nil
-	})
-	require.NoError(t, err)
-	require.ElementsMatch(t, golden, out.Names(), "the set of emitted files changed")
+	calquetest.Golden(t, "testdata/golden", generate(t, defaultConfig))
 }
 
 // TestTwoNamingSystemsInOneLine is the property the whole target turns on, and
@@ -117,7 +80,7 @@ func TestTwoNamingSystemsInOneLine(t *testing.T) {
 // produce code that fails to compile against a method that was never
 // generated. Saying so names the flag instead of the symptom.
 func TestOpaqueAPIIsRequired(t *testing.T) {
-	req, err := protoc.CompileRequest(t.Context(),
+	req, err := calquetest.CompileRequest(t.Context(),
 		[]string{"../../testdata/proto/valid", "../../testdata/proto/_upstream"},
 		"module=example.com", // no default_api_level
 		"apptest.proto", "apptest_svc.proto")

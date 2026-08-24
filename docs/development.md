@@ -24,7 +24,7 @@ env CALQUE_TS_HEADER=x CALQUE_DEXIE_COMPAT=none go test ./...
 ```
 
 That is the whole suite. There is no protoc in the test path and no buf:
-`internal/protoc` compiles `.proto` source in process with
+`calquetest` compiles `.proto` source in process with
 [`bufbuild/protocompile`](https://github.com/bufbuild/protocompile), so a
 checkout with a Go toolchain can run everything.
 
@@ -167,7 +167,7 @@ were. Run both.
 | `internal/tsw/` | TypeScript's half: a name's first letter, and a string literal |
 | `internal/prow/` | `.proto`'s half: a string literal, a field line, a comment |
 | `internal/entname/` | ent's casing, copied and pinned |
-| `internal/protoc/` | in-process proto compilation, for tests |
+| `calquetest/` | in-process proto compilation and the golden protocol, importable by an out-of-tree target |
 | `plugin/` | the protoc-plugin boundary: a request in, a response out |
 | `cmd/` | the command tree, and the only place xli and z may be imported |
 | `tools/` | developer commands; `gen-ormopt` regenerates the vocabulary's Go |

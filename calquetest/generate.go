@@ -1,4 +1,4 @@
-package protoc
+package calquetest
 
 import (
 	"bytes"
@@ -26,12 +26,12 @@ type Generated struct {
 // moves when a commit says so.
 func Run(ctx context.Context, argv []string, req *pluginpb.CodeGeneratorRequest) ([]Generated, error) {
 	if len(argv) == 0 {
-		return nil, fmt.Errorf("protoc: no plugin to run")
+		return nil, fmt.Errorf("calquetest: no plugin to run")
 	}
 
 	in, err := proto.Marshal(req)
 	if err != nil {
-		return nil, fmt.Errorf("protoc: marshal request: %w", err)
+		return nil, fmt.Errorf("calquetest: marshal request: %w", err)
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -40,17 +40,17 @@ func Run(ctx context.Context, argv []string, req *pluginpb.CodeGeneratorRequest)
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("protoc: %s: %w\n%s", argv[0], err, stderr.String())
+		return nil, fmt.Errorf("calquetest: %s: %w\n%s", argv[0], err, stderr.String())
 	}
 
 	res := &pluginpb.CodeGeneratorResponse{}
 	if err := proto.Unmarshal(stdout.Bytes(), res); err != nil {
-		return nil, fmt.Errorf("protoc: parse response: %w", err)
+		return nil, fmt.Errorf("calquetest: parse response: %w", err)
 	}
 	// A plugin reports a user error here and still exits 0, so an unchecked
 	// response is a generation that silently produced nothing.
 	if msg := res.GetError(); msg != "" {
-		return nil, fmt.Errorf("protoc: %s: %s", argv[0], msg)
+		return nil, fmt.Errorf("calquetest: %s: %s", argv[0], msg)
 	}
 
 	out := make([]Generated, 0, len(res.GetFile()))
@@ -70,7 +70,7 @@ func WriteAll(dir string, files []Generated) error {
 		path := filepath.Join(dir, filepath.FromSlash(f.Name))
 		rel, err := filepath.Rel(dir, path)
 		if err != nil || rel == ".." || len(rel) > 3 && rel[:3] == ".."+string(filepath.Separator) {
-			return fmt.Errorf("protoc: %s: writes outside %s", f.Name, dir)
+			return fmt.Errorf("calquetest: %s: writes outside %s", f.Name, dir)
 		}
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err

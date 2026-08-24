@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/heojeongbo/calque/internal/protoc"
+	"github.com/heojeongbo/calque/calquetest"
 	"github.com/heojeongbo/calque/ormcompat"
 	"github.com/heojeongbo/calque/schema"
 )
@@ -21,7 +21,7 @@ var importPaths = []string{
 func parse(t *testing.T, files ...string) (*schema.Schema, error) {
 	t.Helper()
 
-	req, err := protoc.CompileRequest(t.Context(), importPaths, "", files...)
+	req, err := calquetest.CompileRequest(t.Context(), importPaths, "", files...)
 	require.NoError(t, err, "the fixture itself must compile")
 	return ormcompat.Parse(req)
 }

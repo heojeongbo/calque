@@ -7,8 +7,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/heojeongbo/calque/backend/dexie"
+	"github.com/heojeongbo/calque/calquetest"
 	"github.com/heojeongbo/calque/gen"
-	"github.com/heojeongbo/calque/internal/protoc"
 	"github.com/heojeongbo/calque/ormcompat"
 	"github.com/heojeongbo/calque/schema"
 )
@@ -16,7 +16,7 @@ import (
 func parse(t *testing.T, file string) *schema.Schema {
 	t.Helper()
 
-	req, err := protoc.CompileRequest(t.Context(),
+	req, err := calquetest.CompileRequest(t.Context(),
 		[]string{"../../testdata/proto/valid", "../../testdata/proto/_upstream"},
 		"", file)
 	require.NoError(t, err)

@@ -15,7 +15,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/heojeongbo/calque/internal/protoc"
+	"github.com/heojeongbo/calque/calquetest"
 )
 
 // sources are the vendored annotation files, named as they are imported.
@@ -44,12 +44,12 @@ func run() error {
 	// caller can forget to check.
 	param := "module=github.com/heojeongbo/calque,default_api_level=API_OPAQUE"
 
-	req, err := protoc.CompileRequest(ctx, []string{"proto"}, param, sources...)
+	req, err := calquetest.CompileRequest(ctx, []string{"proto"}, param, sources...)
 	if err != nil {
 		return err
 	}
 
-	files, err := protoc.Run(ctx, []string{"go", "tool", "protoc-gen-go"}, req)
+	files, err := calquetest.Run(ctx, []string{"go", "tool", "protoc-gen-go"}, req)
 	if err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func run() error {
 		return fmt.Errorf("protoc-gen-go produced nothing")
 	}
 
-	if err := protoc.WriteAll(".", files); err != nil {
+	if err := calquetest.WriteAll(".", files); err != nil {
 		return err
 	}
 	for _, f := range files {

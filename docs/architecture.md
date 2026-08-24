@@ -182,7 +182,7 @@ newer `buf.build/orm/orm`, rather than an annotation silently doing nothing.
 
 ## Tests compile protos in process
 
-`internal/protoc` compiles `.proto` source with `bufbuild/protocompile`, so
+`calquetest` compiles `.proto` source with `bufbuild/protocompile`, so
 there is no protoc and no buf in the test path and `go test ./...` is the whole
 suite.
 

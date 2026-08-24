@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/heojeongbo/calque/backend/entsql"
+	"github.com/heojeongbo/calque/calquetest"
 	"github.com/heojeongbo/calque/gen"
-	"github.com/heojeongbo/calque/internal/protoc"
 	"github.com/heojeongbo/calque/ormcompat"
 	gotarget "github.com/heojeongbo/calque/target/gotarget"
 )
@@ -46,7 +46,7 @@ func TestReferenceSchemas(t *testing.T) {
 	}
 
 	param := os.Getenv("CALQUE_REFERENCE_PARAM")
-	req, err := protoc.CompileRequest(t.Context(), paths, param, files...)
+	req, err := calquetest.CompileRequest(t.Context(), paths, param, files...)
 	require.NoError(t, err, "the reference protos must compile")
 
 	s, reg, err := ormcompat.ParseFiles(req)
@@ -82,32 +82,8 @@ go:
 		}
 		differ++
 		if differ <= 1 {
-			t.Errorf("%s differs:\n%s", name, firstDiff(string(w), string(body)))
+			t.Errorf("%s differs:\n%s", name, calquetest.FirstDiff(string(w), string(body)))
 		}
 	}
 	t.Logf("identical=%d differ=%d missing=%d", same, differ, missing)
 }
-
-func firstDiff(a, b string) string {
-	la, lb := strings.Split(a, "\n"), strings.Split(b, "\n")
-	for i := 0; i < len(la) && i < len(lb); i++ {
-		if la[i] != lb[i] {
-			return "line " + itoa(i+1) + "\n  committed: " + q(la[i]) + "\n  calque:    " + q(lb[i])
-		}
-	}
-	return "line count " + itoa(len(la)) + " vs " + itoa(len(lb))
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var b []byte
-	for n > 0 {
-		b = append([]byte{byte('0' + n%10)}, b...)
-		n /= 10
-	}
-	return string(b)
-}
-
-func q(s string) string { return "\"" + strings.ReplaceAll(s, "\t", "\\t") + "\"" }

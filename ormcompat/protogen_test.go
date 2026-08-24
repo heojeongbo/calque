@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/compiler/protogen"
 
-	"github.com/heojeongbo/calque/internal/protoc"
+	"github.com/heojeongbo/calque/calquetest"
 	"github.com/heojeongbo/calque/ormcompat"
 	"github.com/heojeongbo/calque/schema"
 )
@@ -20,7 +20,7 @@ import (
 func TestParseProtogenAgreesWithParse(t *testing.T) {
 	// go_package is on every file in this corpus, which is what lets protogen
 	// build at all. Parse does not need it; ParseProtogen's caller does.
-	req, err := protoc.CompileRequest(t.Context(),
+	req, err := calquetest.CompileRequest(t.Context(),
 		[]string{"../testdata/proto/valid", "../testdata/proto/_upstream"},
 		"module=example.com",
 		"apptest.proto", "apptest_svc.proto")
@@ -51,7 +51,7 @@ func TestParseProtogenAgreesWithParse(t *testing.T) {
 // TestParseProtogenReportsTheSameRefusals: the validation is shared, so a schema
 // Parse rejects has to be rejected here too, with the same message.
 func TestParseProtogenReportsTheSameRefusals(t *testing.T) {
-	req, err := protoc.CompileRequest(t.Context(),
+	req, err := calquetest.CompileRequest(t.Context(),
 		[]string{"../testdata/proto/invalid", "../testdata/proto/_upstream"},
 		// The invalid corpus carries no go_package -- it is there to be refused
 		// by the annotation reader, which does not need one. protogen does, so

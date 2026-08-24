@@ -7,7 +7,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/descriptorpb"
 
-	"github.com/heojeongbo/calque/internal/protoc"
+	"github.com/heojeongbo/calque/calquetest"
 	"github.com/heojeongbo/calque/ormopt"
 )
 
@@ -19,7 +19,7 @@ import (
 // If this fails, calque cannot read the protos its users already have, and
 // vendoring has to be replaced by a dependency on protobuf-orm/ormpb.
 func TestUpstreamVocabularyDecodes(t *testing.T) {
-	req, err := protoc.CompileRequest(t.Context(),
+	req, err := calquetest.CompileRequest(t.Context(),
 		[]string{"../testdata/proto/vocab", "../testdata/proto/_upstream"},
 		"",
 		"upstream.proto",

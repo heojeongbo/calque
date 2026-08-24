@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/heojeongbo/calque/internal/protoc"
+	"github.com/heojeongbo/calque/calquetest"
 	"github.com/heojeongbo/calque/ormcompat"
 	"github.com/heojeongbo/calque/schema"
 )
@@ -43,7 +43,7 @@ func TestReferenceSchema(t *testing.T) {
 	upstream, err := filepath.Abs("../testdata/proto/_upstream")
 	require.NoError(t, err)
 
-	req, err := protoc.CompileRequest(t.Context(), []string{root, upstream}, "", files...)
+	req, err := calquetest.CompileRequest(t.Context(), []string{root, upstream}, "", files...)
 	require.NoError(t, err, "the reference protos must compile")
 
 	s, err := ormcompat.Parse(req)

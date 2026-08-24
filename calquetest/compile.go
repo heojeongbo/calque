@@ -1,11 +1,17 @@
-// Package protoc compiles .proto sources in this process and shapes the result
-// into the CodeGeneratorRequest a plugin would have been handed.
+// Package calquetest compiles .proto sources in this process, shapes the
+// result into the CodeGeneratorRequest a plugin would have been handed, and
+// carries the golden-file protocol calque's own targets are tested with.
 //
-// It is here so that calque's tests need neither protoc nor buf: a fixture is a
-// .proto file and nothing else. protobuf-orm's own tests cannot do that -- its
+// It exists so that a test needs neither protoc nor buf: a fixture is a .proto
+// file and nothing else. protobuf-orm's own tests cannot do that -- its
 // fixtures are reached through generated Go, so adding one means running
 // `buf generate` first -- and the cost shows up as fixtures nobody adds.
-package protoc
+//
+// It is importable on purpose. docs/extending.md tells the author of a new
+// target to point a golden test at a compiled corpus and call gen.Run; this
+// package is what makes that sentence true outside this module, instead of a
+// recipe that names an internal path nobody else can reach.
+package calquetest
 
 import (
 	"context"
@@ -44,7 +50,7 @@ var CompilerVersion = &pluginpb.Version{
 // nothing can import.
 func Compile(ctx context.Context, importPaths []string, filenames ...string) ([]protoreflect.FileDescriptor, error) {
 	if len(filenames) == 0 {
-		return nil, fmt.Errorf("protoc: nothing to compile")
+		return nil, fmt.Errorf("calquetest: nothing to compile")
 	}
 
 	c := protocompile.Compiler{
@@ -97,7 +103,7 @@ func Request(roots []protoreflect.FileDescriptor, param string) (*pluginpb.CodeG
 
 		fdp := protoutil.ProtoFromFileDescriptor(fd)
 		if fdp == nil {
-			return fmt.Errorf("protoc: %s: no descriptor proto", fd.Path())
+			return fmt.Errorf("calquetest: %s: no descriptor proto", fd.Path())
 		}
 		closure = append(closure, fdp)
 		return nil
@@ -143,11 +149,11 @@ func Request(roots []protoreflect.FileDescriptor, param string) (*pluginpb.CodeG
 	// one, so a test cannot pass on a value production never sees.
 	b, err := proto.Marshal(req)
 	if err != nil {
-		return nil, fmt.Errorf("protoc: marshal request: %w", err)
+		return nil, fmt.Errorf("calquetest: marshal request: %w", err)
 	}
 	wire := &pluginpb.CodeGeneratorRequest{}
 	if err := proto.Unmarshal(b, wire); err != nil {
-		return nil, fmt.Errorf("protoc: reparse request: %w", err)
+		return nil, fmt.Errorf("calquetest: reparse request: %w", err)
 	}
 	return wire, nil
 }

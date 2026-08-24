@@ -319,17 +319,21 @@ Point the golden tests at your target. `target/ts/golden_test.go` compiles
 `UPDATE_GOLDEN=1 go test ./target/...` rewrites it.
 
 There is no constructor for a `Generator`, on purpose: a target's test builds a
-registry with one entry and calls `gen.Run`, the same way a build does.
+registry with one entry and calls `gen.Run`, the same way a build does. The
+harness is `calquetest`, importable from outside this module, and it is the
+same one calque's own targets use:
 
 ```go
+req, err := calquetest.CompileRequest(ctx, []string{"testdata/proto"}, "", "myfixture.proto")
 s, files, err := ormcompat.ParseFiles(req)
 out, err := gen.Run(s, cfg, gen.NewRegistry().Target(mylang.New()).Backend(mystore.New()),
 	gen.WithDescriptors(req, files))
+calquetest.Golden(t, "testdata/golden", out)
 ```
 
-The `req` is a `CodeGeneratorRequest`; calque's own tests compile one in
-process with `internal/protoc`, which an out-of-tree target cannot import —
-until that harness is exported, bring a request from `buf build -o` or protoc.
+`calquetest.Golden` is the whole golden protocol — byte compare, set equality,
+`UPDATE_GOLDEN=1` to rewrite — so a new target's golden test is those five
+lines and a fixture.
 
 Handing a target a `Generator` you assembled yourself would skip resolution,
 configuration and the unclaimed-section check — which is to say it would test

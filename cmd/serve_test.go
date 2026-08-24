@@ -9,8 +9,8 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/pluginpb"
 
+	"github.com/heojeongbo/calque/calquetest"
 	"github.com/heojeongbo/calque/cmd"
-	"github.com/heojeongbo/calque/internal/protoc"
 )
 
 // The plugin boundary had no test at all before this file: plugin.Serve was
@@ -27,7 +27,7 @@ import (
 func request(t *testing.T, param string, files ...string) []byte {
 	t.Helper()
 
-	req, err := protoc.CompileRequest(t.Context(),
+	req, err := calquetest.CompileRequest(t.Context(),
 		[]string{"../testdata/proto/valid", "../testdata/proto/_upstream"}, param, files...)
 	require.NoError(t, err)
 

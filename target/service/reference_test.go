@@ -8,8 +8,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/heojeongbo/calque/calquetest"
 	"github.com/heojeongbo/calque/gen"
-	"github.com/heojeongbo/calque/internal/protoc"
 	"github.com/heojeongbo/calque/ormcompat"
 	"github.com/heojeongbo/calque/target/service"
 )
@@ -57,7 +57,7 @@ func TestReferenceOutput(t *testing.T) {
 		paths = append(paths, strings.Split(extra, ":")...)
 	}
 
-	req, err := protoc.CompileRequest(t.Context(), paths, "", files...)
+	req, err := calquetest.CompileRequest(t.Context(), paths, "", files...)
 	require.NoError(t, err)
 
 	s, reg, err := ormcompat.ParseFiles(req)

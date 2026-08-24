@@ -7,8 +7,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/heojeongbo/calque/backend/entsql"
+	"github.com/heojeongbo/calque/calquetest"
 	"github.com/heojeongbo/calque/gen"
-	"github.com/heojeongbo/calque/internal/protoc"
 	"github.com/heojeongbo/calque/ormcompat"
 	gotarget "github.com/heojeongbo/calque/target/gotarget"
 )
@@ -58,7 +58,7 @@ func TestRefOneofNameIsEmitted(t *testing.T) {
 // nothing to fall back to here -- every lookup is read off this oneof -- so it is
 // an error naming the count.
 func TestRefWithTwoOneofsIsRefused(t *testing.T) {
-	req, err := protoc.CompileRequest(t.Context(),
+	req, err := calquetest.CompileRequest(t.Context(),
 		[]string{"../../testdata/proto/refoneof", "../../testdata/proto/valid", "../../testdata/proto/_upstream"},
 		param, "apptest.proto", "two_svc.proto")
 	require.NoError(t, err)
@@ -82,7 +82,7 @@ func goEmit(t *testing.T, svc string, roots ...string) *gen.Output {
 	t.Helper()
 
 	paths := append(append([]string{}, roots...), "../../testdata/proto/_upstream")
-	req, err := protoc.CompileRequest(t.Context(), paths, param, "apptest.proto", svc)
+	req, err := calquetest.CompileRequest(t.Context(), paths, param, "apptest.proto", svc)
 	require.NoError(t, err)
 
 	s, reg, err := ormcompat.ParseFiles(req)

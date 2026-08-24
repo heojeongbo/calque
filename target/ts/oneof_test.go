@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/heojeongbo/calque/backend/dexie"
+	"github.com/heojeongbo/calque/calquetest"
 	"github.com/heojeongbo/calque/gen"
-	"github.com/heojeongbo/calque/internal/protoc"
 	"github.com/heojeongbo/calque/ormcompat"
 	"github.com/heojeongbo/calque/target/ts"
 )
@@ -69,7 +69,7 @@ func TestRefOneofNameIsEmitted(t *testing.T) {
 func TestRefWithTwoOneofsWarns(t *testing.T) {
 	var warnings bytes.Buffer
 
-	req, err := protoc.CompileRequest(t.Context(),
+	req, err := calquetest.CompileRequest(t.Context(),
 		[]string{"../../testdata/proto/refoneof", "../../testdata/proto/valid", "../../testdata/proto/_upstream"},
 		"", "apptest.proto", "two_svc.proto")
 	require.NoError(t, err)
@@ -96,7 +96,7 @@ func emitWith(t *testing.T, svc string, roots ...string) map[string][]byte {
 	t.Helper()
 
 	paths := append(append([]string{}, roots...), "../../testdata/proto/_upstream")
-	req, err := protoc.CompileRequest(t.Context(), paths, "", "apptest.proto", svc)
+	req, err := calquetest.CompileRequest(t.Context(), paths, "", "apptest.proto", svc)
 	require.NoError(t, err)
 
 	s, files, err := ormcompat.ParseFiles(req)
