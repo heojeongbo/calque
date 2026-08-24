@@ -134,19 +134,21 @@ func TestManifestListsWhatWasEmitted(t *testing.T) {
 	require.Contains(t, manifest, "Anything else under the output root is stale.")
 }
 
-// TestQuietSilencesProgress checks the half of `quiet=` that this corpus can
-// show. That it does *not* silence a warning is gen.Run's contract and is
-// tested there, against a backend built to fall short of the schema --
-// TestAnAcceptedShortfallIsStillReported. No fixture here produces one, and
-// inventing a schema so that an end-to-end test could re-assert a unit test is
-// the wrong way round.
+// TestQuietSilencesProgress checks both halves of `quiet=`, which this corpus
+// can now show end to end: progress goes, and a warning does not. The
+// warnings are apptest's own -- its hand-shaped contract declares operations
+// the vocabulary shapes cannot carry, and the target says so on every build,
+// on the stream `quiet` cannot reach.
 func TestQuietSilencesProgress(t *testing.T) {
 	_, loud := run(t, "config=testdata/calque.yaml")
 	require.Contains(t, loud.Stderr, "calque: [1/1]")
 	require.Contains(t, loud.Stderr, "2 entities, 1 target")
 
 	_, quiet := run(t, "config=testdata/calque.yaml,quiet=true")
-	require.Empty(t, quiet.Stderr)
+	require.NotContains(t, quiet.Stderr, "[1/1]")
+	require.NotContains(t, quiet.Stderr, "entities,")
+	require.Contains(t, quiet.Stderr, "hand-shaped contract",
+		"quiet turns progress off and reaches a warning not at all")
 }
 
 // TestProgressNeverWritesCarriageReturn, at the boundary rather than at the
