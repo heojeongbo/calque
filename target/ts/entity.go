@@ -6,14 +6,26 @@ import (
 
 	"github.com/heojeongbo/calque/gen"
 	"github.com/heojeongbo/calque/internal/tsw"
+	"github.com/heojeongbo/calque/query"
 	"github.com/heojeongbo/calque/schema"
 )
 
 // emitEntity writes <entity>.db.g.ts.
+//
+// Every method on the emitted table renders a plan from query.Derive: which
+// operations exist is the schema's decision, made once in the core, so this
+// target cannot quietly emit fewer of them than the contract declares --
+// which is exactly what its predecessor did, and what conformance item 2 is
+// about.
 func (t *Target) emitEntity(b StoreBackend, e *entity, runtime string) ([]byte, error) {
 	def := e.def
 	name := def.Name()
 	desc := name + "Schema"
+
+	set, err := query.Derive(def)
+	if err != nil {
+		return nil, fmt.Errorf("ts: %s: %w", def.FullName(), err)
+	}
 
 	stores, err := b.SchemaExpr(def)
 	if err != nil {
@@ -33,7 +45,9 @@ func (t *Target) emitEntity(b StoreBackend, e *entity, runtime string) ([]byte, 
 	f.P()
 	f.P(`import type { `, name, `ServiceClient } from "./client.g`, t.opts.ImportExtension, `"`)
 	f.P(`import { type `, name, `, `, desc, ` } from "./`, e.module(), t.opts.ImportExtension, `"`)
-	f.P(`import type { `, name, `GetRequestSchema } from "./`, e.serviceModule(), t.opts.ImportExtension, `"`)
+	if len(readPlans(set)) > 0 {
+		f.P(`import type { `, name, `GetRequestSchema } from "./`, e.serviceModule(), t.opts.ImportExtension, `"`)
+	}
 	f.P()
 
 	f.P(`type Desc = typeof `, desc)
@@ -58,12 +72,57 @@ func (t *Target) emitEntity(b StoreBackend, e *entity, runtime string) ([]byte, 
 	}
 	t.emitVersioned(f, def)
 
-	if err := t.emitGet(f, b, e, name); err != nil {
+	if err := t.emitGet(f, b, e, name, set); err != nil {
 		return nil, err
 	}
 
 	f.P(`}`)
 	return f.Bytes(), nil
+}
+
+// readPlans is the set's OpGet plans, primary lookup first.
+//
+// The primary comes first whatever its field number, because that is the
+// order the emitted switch has always had; the rest keep Keys() order, which
+// is how the plans arrive.
+func readPlans(set query.Set) []*query.Plan {
+	var primary *query.Plan
+	var rest []*query.Plan
+	for _, p := range set.Plans {
+		if p.Op != query.OpGet {
+			continue
+		}
+		if p.By != nil && p.By.Kind == query.LookupPrimary {
+			primary = p
+			continue
+		}
+		rest = append(rest, p)
+	}
+	if primary == nil {
+		return rest
+	}
+	return append([]*query.Plan{primary}, rest...)
+}
+
+// planElem finds the candidate key a read plan looks up by, so the case
+// renderers -- which speak in schema elems -- can consume a plan.
+func planElem(def *schema.Entity, p *query.Plan) (schema.Elem, error) {
+	if p.By == nil {
+		return nil, fmt.Errorf("ts: plan %s has no lookup", p.ID)
+	}
+	if p.By.Kind == query.LookupPrimary {
+		return def.Key(), nil
+	}
+	if idx, ok := def.Index(schema.ProtoName(p.By.Index)); ok {
+		return idx, nil
+	}
+	if prop, ok := def.Prop(schema.ProtoName(p.By.Index)); ok {
+		if el, isElem := prop.(schema.Elem); isElem {
+			return el, nil
+		}
+	}
+	return nil, fmt.Errorf("ts: plan %s looks up by %q, which %s does not have",
+		p.ID, p.By.Index, def.FullName())
 }
 
 // emitDehydrate writes the value → row conversion.
@@ -238,18 +297,26 @@ func (t *Target) emitVersioned(f *tsw.File, e *schema.Entity) {
 	f.P()
 }
 
-// emitGet writes the lookup, one case per candidate key.
+// emitGet writes the lookup, one case per read plan.
 //
-// The switch has no default beyond the error arm, and every case comes from
-// Keys(), so a candidate key that cannot be looked up does not silently vanish.
-// The predecessor's version of this ends in
-// panic("unimplemented: key type not Field") and a unique edge reaches it.
+// The switch has no default beyond the error arm, and every case comes from a
+// plan query.Derive built from Keys(), so a candidate key that cannot be
+// looked up does not silently vanish. The predecessor's version of this ends
+// in panic("unimplemented: key type not Field") and a unique edge reaches it.
 //
 // The control flow here -- the case labels, the guards, the error arms -- is
 // the target's, read off the request messages. The store's share of each case
 // is asked of the backend: how a row is found, and how a prop is spelled in a
 // query.
-func (t *Target) emitGet(f *tsw.File, b StoreBackend, e *entity, name string) error {
+func (t *Target) emitGet(f *tsw.File, b StoreBackend, e *entity, name string, set query.Set) error {
+	reads := readPlans(set)
+	if len(reads) == 0 {
+		// The schema declares no get, so the contract has no GetRequest and a
+		// method reading one would not compile. Generated or refused; never
+		// half.
+		return nil
+	}
+
 	def := e.def
 	key := def.Key()
 
@@ -265,30 +332,33 @@ func (t *Target) emitGet(f *tsw.File, b StoreBackend, e *entity, name string) er
 	}
 	f.P("\t\tswitch(key.case) {")
 
-	label, ok := caseLabel(e.ref, key)
-	if !ok {
-		label = string(key.Names().Value)
-	}
-	k, err := enc(b, key, "key.value")
-	if err != nil {
-		return err
-	}
-	get, err := b.GetExpr(def, "k")
-	if err != nil {
-		return err
-	}
-	f.P(`			case "`, label, `": {`)
-	f.P("\t\t\t\tconst k = ", k, ";")
-	f.P(`				if(k === undefined) return Promise.reject(this._err("invalid key", Code.InvalidArgument));`)
-	f.P("\t\t\t\treturn ", get, ";")
-	f.P("\t\t\t}")
-	f.P()
-
-	for _, cand := range def.Keys() {
-		if cand == schema.Elem(key) {
+	for _, p := range reads {
+		elem, err := planElem(def, p)
+		if err != nil {
+			return err
+		}
+		if elem == schema.Elem(key) {
+			label, ok := caseLabel(e.ref, key)
+			if !ok {
+				label = string(key.Names().Value)
+			}
+			k, err := enc(b, key, "key.value")
+			if err != nil {
+				return err
+			}
+			get, err := b.GetExpr(def, "k")
+			if err != nil {
+				return err
+			}
+			f.P(`			case "`, label, `": {`)
+			f.P("\t\t\t\tconst k = ", k, ";")
+			f.P(`				if(k === undefined) return Promise.reject(this._err("invalid key", Code.InvalidArgument));`)
+			f.P("\t\t\t\treturn ", get, ";")
+			f.P("\t\t\t}")
+			f.P()
 			continue
 		}
-		if err := t.emitGetCase(f, b, e, cand); err != nil {
+		if err := t.emitGetCase(f, b, e, elem); err != nil {
 			return err
 		}
 	}
