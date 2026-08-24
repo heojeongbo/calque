@@ -41,10 +41,9 @@ func Run(s *schema.Schema, cfg *Config, r *Registry, options ...RunOption) (*Out
 		opts.progress.TargetStart()
 
 		// A storeless target skips all of this. Capabilities are facts about a
-		// store, lowering is a store's decisions, and neither is a question about
+		// store, codecs are a store's transforms, and neither is a question about
 		// output that describes no store -- running them anyway would let a
 		// shortfall in a backend this target does not use stop a file it does.
-		var lowered *Lowered
 		if p.Backend != nil {
 			// Facts first, then policy. Every shortfall is computed and reported
 			// whatever happens to it; the backend only decides which ones stop the
@@ -59,17 +58,12 @@ func Run(s *schema.Schema, cfg *Config, r *Registry, options ...RunOption) (*Out
 				fmt.Fprintf(opts.warn, "calque: %s: %v\n", p.Config.Label(), accepted.Err())
 			}
 
-			var err error
-			lowered, err = p.Backend.Lower(s)
-			if err != nil {
-				return nil, fmt.Errorf("%s: lower for %s: %w", p.Config.Label(), p.Backend.Name(), err)
-			}
-			if err := checkCodecs(lowered, p.Backend); err != nil {
+			if err := checkCodecs(s, p.Backend); err != nil {
 				return nil, fmt.Errorf("%s: %w", p.Config.Label(), err)
 			}
 		}
 
-		g := newGenerator(s, lowered, p.Backend, p.Config, &diags)
+		g := newGenerator(s, p.Backend, p.Config, &diags)
 		g.req, g.files, g.warn = opts.req, opts.files, opts.warn
 		g.progress, g.label = opts.progress, p.Config.Label()
 		files, err := p.Target.Emit(g)
@@ -101,20 +95,28 @@ func backendName(b Backend) string {
 	return b.Name()
 }
 
-// checkCodecs verifies that every transform a lowering chose is one the backend
-// says it implements.
+// checkCodecs verifies that every transform the backend chooses is one it says
+// its runtime implements.
 //
 // This catches a calque bug rather than a user's, and says so: a backend naming
 // a codec its runtime does not have would otherwise surface as a missing export
 // in someone else's build.
-func checkCodecs(l *Lowered, b Backend) error {
+//
+// It covers Entities, not Sources: an entity reachable only as an edge target
+// is never emitted, but a target still asks how its key is stored, so a codec
+// the backend cannot answer for it is the same bug.
+func checkCodecs(s *schema.Schema, b Backend) error {
 	caps := b.Capabilities()
-	for entity, table := range l.Tables {
-		for prop, codec := range table.Codec {
+	for _, e := range s.Entities() {
+		for _, p := range e.Props() {
+			codec, err := b.Codec(p)
+			if err != nil {
+				return fmt.Errorf("backend %q: %s.%s: %w", b.Name(), e.FullName(), p.Name(), err)
+			}
 			if !caps.Supports(codec) {
 				return fmt.Errorf(
-					"backend %q lowered %s.%s to codec %q, which it does not list as implemented (this is a calque bug)",
-					b.Name(), entity.FullName(), prop.Name(), codec)
+					"backend %q chose codec %q for %s.%s, which it does not list as implemented (this is a calque bug)",
+					b.Name(), codec, e.FullName(), p.Name())
 			}
 		}
 	}

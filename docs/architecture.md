@@ -23,7 +23,7 @@ CodeGeneratorRequest
   │    ├─ reject sections nobody claimed
   │    ├─ per target:
   │    │    ├─ CheckCapabilities  → refuse, or warn
-  │    │    ├─ Backend.Lower      → codecs
+  │    │    ├─ check every codec  → a calque bug, loudly
   │    │    └─ Target.Emit        → files
   │    └─ collect diagnostics
   │
@@ -76,7 +76,7 @@ The fix is not a better casing function:
 |---|---|---|
 | `ProtoName` | `device_id` | the `.proto`. A prop's identity; the only name stable across languages, so diagnostics and config use it — and generated code that touches a value never should |
 | `ValueName` | `deviceId` | the descriptor's `JSONName()`. **calque does not compute it.** There is no casing function in the repository that returns one |
-| `StoreName` | whatever a row calls it | the backend, not the schema. Nothing on `Prop` returns one; `Backend.StorePath` does |
+| `StoreName` | whatever a row calls it | the backend, not the schema. Nothing on `Prop` returns one; each backend computes its own |
 | `StorePath` | `{"tenant", "id"}` | a sequence, until a backend renders it — `tenant.id` in a store that indexes into nested objects, `tenant_id` in one that does not |
 
 Putting one where another belongs does not compile. There is deliberately no
@@ -132,8 +132,8 @@ constraint is meant to be real.
 So `CheckCapabilities` never downgrades and never warns; it returns everything
 it found. `gen.Run` decides what that means.
 
-One check is not subject to policy. If a backend's lowering names a codec its
-own capabilities do not list, that is an error regardless — and the message ends
+One check is not subject to policy. If a backend names a codec its own
+capabilities do not list, that is an error regardless — and the message ends
 `(this is a calque bug)`, because it is.
 
 ## Where each thing is allowed to look
@@ -193,20 +193,25 @@ arrives as `dynamicpb`. Round-tripping makes the test path identical to
 production. Without it, a code path that works in tests can panic in the field —
 which it did, once.
 
-## Seams that exist and are not yet wired
+## Seams that existed and are gone
 
-Stated because a reader will find them and assume they do something.
+Stated because a reader of the history will find them and wonder.
 
-- **`Table.Extra`** is a JSON-able bag for anything a runtime adapter needs that
-  the neutral schema cannot say. Both backends fill it. **No target reads it** —
-  both call concrete backend methods instead.
+The lowering layer went whole: `Backend.Lower`, `Table`, `Lowered`,
+`Table.Extra`, `Backend.StorePath`, and the `NestedKeyPath` capability. Both
+backends filled it and no target ever read any of it — both ask their own
+backend concrete questions instead, which is the seam that replaced it
+([target-specific backend extensions](#target-specific-backend-extensions)).
+The one thing the core did with a lowering — checking every codec against the
+backend's own capabilities — survives as a direct walk over the schema's
+entities in `gen.Run`, with no intermediate structure to fill.
 
-There were three more, and they are gone rather than listed. `query.Derive` was
-a plan AST turning an entity into its lookups, arguments, guards and
-assignments, with tests and no callers. `(orm.edge)`'s `bind:` was parsed onto
-`EdgeSpec` and read by nothing — it still parses, because a schema that carries
-one is not wrong, but it is not carried any further. `Index.Refs()`,
-`StorePath.Equal()` and `tsw.Raw()` were written for a caller who never came.
+Before that there were four more. `query.Derive` was a plan AST turning an
+entity into its lookups, arguments, guards and assignments, with tests and no
+callers. `(orm.edge)`'s `bind:` was parsed onto `EdgeSpec` and read by nothing
+— it still parses, because a schema that carries one is not wrong, but it is
+not carried any further. `Index.Refs()`, `StorePath.Equal()` and `tsw.Raw()`
+were written for a caller who never came.
 
 A seam that has been unwired long enough to be documented as unwired is not a
 seam; it is a design nobody has had to keep honest. What conformance item 2

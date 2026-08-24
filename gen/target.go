@@ -12,9 +12,9 @@ import (
 
 // Target is a language calque emits.
 //
-// It sees a validated schema, the storage decisions the chosen backend made,
-// and its own config section; it returns files whose names are paths relative
-// to the plugin's output root.
+// It sees a validated schema, the backend it was paired with, and its own
+// config section; it returns files whose names are paths relative to the
+// plugin's output root.
 type Target interface {
 	// Name is the value of `target:` in the config, and the key of this
 	// target's own options section.
@@ -40,9 +40,8 @@ type Target interface {
 // Storeless is a target that emits nothing store-specific.
 //
 // A target that implements it may leave `backend` out of its config entry, and
-// gen.Run skips capability checking and lowering for it: Table, Lowered and
-// Backend on its Generator are nil, and asking for one is a diagnostic rather
-// than a nil dereference.
+// gen.Run skips capability and codec checking for it: Backend on its Generator
+// is nil.
 //
 // It is an optional interface for the same reason ShortfallAccepter is -- see
 // capability.go. A method on Target would make both existing targets answer a
@@ -82,7 +81,6 @@ type File struct {
 // docs/configuration.md promises will catch a misspelled section name.
 type Generator struct {
 	schema  *schema.Schema
-	lowered *Lowered
 	backend Backend
 	entry   TargetConfig
 	diags   *schema.Diagnostics
@@ -136,8 +134,8 @@ func (g *Generator) Warnf(format string, a ...any) {
 // tests". No test ever called it: every target's golden test builds a
 // one-entry Registry and calls Run, which is the only way to exercise the
 // ordering Run guarantees. See docs/extending.md#testing-it.
-func newGenerator(s *schema.Schema, l *Lowered, b Backend, entry TargetConfig, diags *schema.Diagnostics) *Generator {
-	return &Generator{schema: s, lowered: l, backend: b, entry: entry, diags: diags}
+func newGenerator(s *schema.Schema, b Backend, entry TargetConfig, diags *schema.Diagnostics) *Generator {
+	return &Generator{schema: s, backend: b, entry: entry, diags: diags}
 }
 
 // Schema is every entity, including ones reachable only as an edge target.
@@ -149,23 +147,6 @@ func (g *Generator) Schema() *schema.Schema { return g.schema }
 // be understood for the edge to mean anything, and emitting it would make two
 // runs both claim its file.
 func (g *Generator) Sources() []*schema.Entity { return g.schema.Sources() }
-
-// Lowered is the storage decisions the chosen backend made, or nil for a
-// Storeless target, which was paired with no backend to make any.
-func (g *Generator) Lowered() *Lowered { return g.lowered }
-
-// Table is the lowering for one entity.
-//
-// A Storeless target has none, and asking is a bug in that target rather than in
-// the schema -- so it says which target and that the reason is the interface it
-// declared, instead of dereferencing nil.
-func (g *Generator) Table(e *schema.Entity) (*Table, error) {
-	if g.lowered == nil {
-		return nil, fmt.Errorf("%s: no storage decisions to read: this target declared gen.Storeless, so it was paired with no backend",
-			g.entry.Label())
-	}
-	return g.lowered.Table(e)
-}
 
 // Backend is the backend this target was paired with, or nil for a Storeless
 // target. A target that asserts on a concrete backend already handles nil: the

@@ -47,8 +47,11 @@ response-out door and takes no command tree. Use it if you want neither.
 
 ## Adding a backend
 
-A backend contributes no syntax. It contributes what the store can do, what a
-value has to look like to be stored, and where a value lives in a record.
+A backend contributes no syntax. It contributes what the store can do and what
+a value has to look like to be stored. Where a value lives in a record — the
+store's own paths and spellings — stays the backend's private business, asked
+concretely by the target that pairs with it; see
+[target-specific backend questions](#target-specific-backend-questions).
 
 ```go
 type Backend interface {
@@ -56,9 +59,7 @@ type Backend interface {
 	Capabilities() Capabilities
 	Configure(cfg *Config, section string) error
 	Strict() bool
-	StorePath(p schema.Prop) (schema.StorePath, error)
 	Codec(p schema.Prop) (CodecName, error)
-	Lower(s *schema.Schema) (*Lowered, error)
 }
 ```
 
@@ -75,7 +76,6 @@ Facts about the store, in the terms a schema is written in.
 |---|---|
 | `UniqueCompoundIndex` | uniqueness across more than one property is enforced |
 | `PartialIndex` | only the rows matching a predicate can be indexed — what a unique index on a softly-erasing entity needs |
-| `NestedKeyPath` | a path into a nested object can be indexed |
 | `BinaryKey` | a byte string can be a key or an index member |
 | `Transactions` | a read and a dependent write can be made atomic |
 | `MaxIndexArity` | the widest compound index; `0` means no limit |
@@ -135,60 +135,52 @@ func (b *Backend) Configure(cfg *gen.Config, section string) error {
 the section is not an error — it means nobody configured you, and your defaults
 stand.
 
-### `StorePath` and `Codec`
+### `Codec`
 
-Where a prop lives in a record, and what transform its value goes through.
+The transform a prop's value goes through on its way into the store.
 
 ```go
-func (b *Backend) StorePath(p schema.Prop) (schema.StorePath, error) {
-	return schema.VisitProp[schema.StorePath](p, pathVisitor{})
-}
-
-type pathVisitor struct{}
-
-func (pathVisitor) VisitField(f *schema.Field) (schema.StorePath, error) {
-	return schema.StorePath{schema.StoreName(f.Name())}, nil
-}
-
-func (pathVisitor) VisitEdge(e *schema.Edge) (schema.StorePath, error) {
-	// A store with no nested paths flattens the edge into its own column.
-	return schema.StorePath{schema.StoreName(string(e.Name()) + "_id")}, nil
+func (b *Backend) Codec(p schema.Prop) (gen.CodecName, error) {
+	switch p.Type() {
+	case schema.TypeUUID:
+		return gen.CodecUUIDString, nil
+	default:
+		return gen.CodecIdentity, nil
+	}
 }
 ```
 
-Use the visitor rather than a type switch. A new prop variant then fails to
-compile here, which is the whole reason the interface is sealed.
+`gen.Run` asks it for every prop of every entity — **`s.Entities()`**, not
+`s.Sources()`: an entity reachable only as an edge target is never emitted, but
+a target still asks how its key is stored — and checks every answer against
+your `Capabilities.Codecs`. Naming one you do not implement is an error saying
+it is a calque bug, because it is.
 
-Return a `StorePath` — a sequence — rather than a string. Whether
-`{"tenant", "id"}` renders as `tenant.id` or `tenant_id` is yours to decide when
-you render it, and keeping it a sequence is what lets a second backend decide
-differently.
+Capability checking has already run by then, so an error from `Codec` is a bug
+or a schema-specific limit your capability set was too coarse to state. Report
+it; do not panic.
 
-### `Lower`
+### Where a value lives is yours alone
 
-Turn the validated neutral schema into storage decisions: one `Table` per
-entity, holding a codec for every prop and whatever else your runtime adapter
-needs, in `Extra`.
-
-`Table` is deliberately narrow, and it was not always. It used to carry a table
-name, a primary key, a list of indexes and a path per prop, modelled neutrally
-so a target could read them without knowing the store. No target ever did — the
-questions worth asking turned out to be store-specific, and they are asked the
-way [target-specific backend questions](#target-specific-backend-questions)
-describes. So do not populate a neutral description of your store for a reader
+There is no `StorePath` and no `Lower` on the interface, and there was. A
+backend used to lower the schema into a neutral per-entity `Table` — a table
+name, a primary key, indexes, a path per prop, an `Extra` bag — so a target
+could read a store's decisions without knowing the store. No target ever did:
+the questions worth asking turned out to be store-specific, and they are asked
+the way [target-specific backend questions](#target-specific-backend-questions)
+describes. Do not populate a neutral description of your store for a reader
 that does not exist; expose what your target needs as a method on your backend,
 where it can have the right type.
 
-`Codec` is the one the core reads: `gen.Run` checks every entry against your
-`Capabilities`, and naming one you do not implement is an error saying it is a
-calque bug.
-
-Cover **`s.Entities()`**, not `s.Sources()`. An entity reachable only as an edge
-target is not emitted, but a target still asks what its key looks like.
-
-Capability checking has already run, so an error here is a bug or a
-schema-specific limit your capability set was too coarse to state. Report it;
-do not panic.
+Inside your backend, compute each path once and render it everywhere. Keep it a
+`schema.StorePath` — a sequence — until the last moment, so whether
+`{"tenant", "id"}` renders as `tenant.id` or `tenant_id` is decided at the one
+place you spell it; and build it with `schema.VisitProp` rather than a type
+switch, so a new prop variant fails to compile here, which is the whole reason
+the interface is sealed. The dexie backend's `storePath` is the shape to copy:
+every key part and index member in its schema string is a rendering of that one
+function, because two computations of one path is how an index gets declared
+under a name no row carries.
 
 ### Register it
 
@@ -227,10 +219,10 @@ and takes no `backend`:
 func (t *Target) Storeless() {}
 ```
 
-`gen.Run` then skips backend resolution, capability checking and lowering for it,
-and `Lowered()`, `Table()` and `Backend()` on its `Generator` are nil — `Table()`
-says so rather than dereferencing one. Naming a `backend` for a storeless target
-is an error: it would claim the output depends on a store when it does not.
+`gen.Run` then skips backend resolution, capability checking and codec checking
+for it, and `Backend()` on its `Generator` is nil. Naming a `backend` for a
+storeless target is an error: it would claim the output depends on a store when
+it does not.
 
 It is an optional interface rather than a method on `Target` for the same reason
 `ShortfallAccepter` is one on the backend side — a method every implementation
@@ -246,8 +238,6 @@ claiming the same path is an error naming both, not last-one-wins.
 |---|---|
 | `Sources()` | the entities to emit, in stable order |
 | `Schema()` | every entity, including ones reachable only as an edge target |
-| `Table(e)` | the backend's decisions for one entity — its codecs, and its `Extra` |
-| `Lowered()` | all of them |
 | `Backend()` | the paired backend, for a target-specific question |
 | `Entry()` | this target's own config entry — its label, and its `out` |
 | `Request()`, `Files()` | descriptors, for facts the schema does not carry |

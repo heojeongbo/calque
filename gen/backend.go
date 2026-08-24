@@ -1,8 +1,6 @@
 package gen
 
 import (
-	"fmt"
-
 	"github.com/heojeongbo/calque/schema"
 )
 
@@ -55,9 +53,6 @@ type Capabilities struct {
 	// it, an erased row goes on holding the name it had forever.
 	PartialIndex bool
 
-	// NestedKeyPath: the store can index a path into a nested object.
-	NestedKeyPath bool
-
 	// BinaryKey: a byte string can be a key or an index member.
 	BinaryKey bool
 
@@ -70,8 +65,8 @@ type Capabilities struct {
 	MaxIndexArity int
 
 	// Codecs is every CodecName this backend's runtime implements. The core
-	// checks that every codec a lowering chose is in here, so a backend cannot
-	// name a transform nobody wrote.
+	// checks that every codec the backend chooses for a prop is in here, so a
+	// backend cannot name a transform nobody wrote.
 	Codecs []CodecName
 }
 
@@ -87,8 +82,20 @@ func (c Capabilities) Supports(codec CodecName) bool {
 
 // Backend is a storage engine calque can target.
 //
-// It contributes no syntax. What it contributes is what it can do, what a value
-// has to look like to be stored, and where a value lives in a record.
+// It contributes no syntax. What it contributes is what the store can do and
+// what transform a value goes through on its way in. Where a value lives in a
+// record — the store's own path and spelling — is the backend's private
+// business, asked concretely by the target that pairs with it; see
+// docs/architecture.md#target-specific-backend-extensions.
+//
+// It used to contribute more. There was a Lower step producing a per-entity
+// Table — a table name, a primary key, a list of indexes, a path per prop,
+// and an Extra bag — modelled neutrally so a target could read a store's
+// decisions without knowing which store. No target ever did: both ask their
+// own backend directly, because the questions worth asking turned out to be
+// store-specific ones, and a neutral answer to a store-specific question is a
+// stub. Carrying the layer anyway meant every backend maintained a second
+// description of itself that nothing read.
 type Backend interface {
 	// Name is the value of `backend:` in the config, and the key of this
 	// backend's own options section.
@@ -97,7 +104,7 @@ type Backend interface {
 	Capabilities() Capabilities
 
 	// Configure claims this backend's config section. Called once, before
-	// anything is lowered, so a bad option fails before a file is rendered.
+	// anything is emitted, so a bad option fails before a file is rendered.
 	Configure(cfg *Config, section string) error
 
 	// Strict reports whether a capability shortfall stops generation.
@@ -110,71 +117,10 @@ type Backend interface {
 	// the constraint is meant to be real.
 	Strict() bool
 
-	// StorePath is where a prop's value lives in a stored record.
-	//
-	// It uses schema.VisitElem, so a new Elem variant is a compile error here
-	// rather than a panic at run time.
-	StorePath(p schema.Prop) (schema.StorePath, error)
-
 	// Codec names the transform a prop's value goes through.
-	Codec(p schema.Prop) (CodecName, error)
-
-	// Lower turns a validated neutral schema into storage decisions.
 	//
-	// Capability checking has already run, so an error here is a bug or a
-	// schema-specific limit the capability set was too coarse to state. It
-	// reports; it does not panic.
-	Lower(s *schema.Schema) (*Lowered, error)
-}
-
-// Table is one entity as one backend decided to store it.
-//
-// It is narrow, and it used to be wider. There were a table name, a primary
-// key, a list of indexes and a path per prop, modelled neutrally so that a
-// target could read a store's decisions without knowing which store. No target
-// ever did: both ask their own backend directly, because the questions worth
-// asking turned out to be store-specific ones — the ent identifier for a prop,
-// the Dexie schema string for an entity — and a neutral answer to a
-// store-specific question is a stub. Carrying the fields anyway meant every
-// backend maintained a second description of itself that nothing read, and a
-// mistake in it could not be caught by anything.
-//
-// What is left is what the core itself reads. See
-// docs/architecture.md#target-specific-backend-extensions for the seam that
-// replaced it.
-type Table struct {
-	Entity *schema.Entity
-
-	// Codec is the transform each prop's value goes through. Run checks every
-	// entry against the backend's own Capabilities, which is the one thing the
-	// core does with a lowering.
-	Codec map[schema.Prop]CodecName
-
-	// Extra is JSON-able and is emitted verbatim under the descriptor's
-	// backend key. Anything a runtime adapter needs and the neutral schema
-	// cannot say goes here, and nothing in the core reads it.
-	Extra map[string]any
-}
-
-// Lowered is what a backend makes of one schema: the neutral IR plus every
-// decision the backend had to make about it.
-//
-// Nothing in schema is mutated, so two backends can lower the same schema in
-// one run and a target can hold both. The alternative -- hanging a hints map on
-// schema.Entity -- makes the IR mutable and shared, so two backends in one run
-// trample each other and every test that compares an entity has to reason about
-// hint state.
-type Lowered struct {
-	Schema  *schema.Schema
-	Backend string
-	Tables  map[*schema.Entity]*Table
-}
-
-// Table finds the lowering for an entity.
-func (l *Lowered) Table(e *schema.Entity) (*Table, error) {
-	t, ok := l.Tables[e]
-	if !ok {
-		return nil, fmt.Errorf("gen: backend %q did not lower %s", l.Backend, e.FullName())
-	}
-	return t, nil
+	// Run checks the answer for every prop of every entity against
+	// Capabilities.Codecs, so a backend cannot name a transform its runtime
+	// does not implement.
+	Codec(p schema.Prop) (CodecName, error)
 }

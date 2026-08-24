@@ -39,20 +39,6 @@ func TestHoldsWhatDexieCannot(t *testing.T) {
 	caps := entsql.New().Capabilities()
 	require.True(t, caps.UniqueCompoundIndex)
 	require.True(t, caps.BinaryKey)
-	require.False(t, caps.NestedKeyPath, "SQL has no path into a nested object")
-}
-
-// TestEdgeIsAColumnNotAPath: an edge becomes one foreign-key column, which is
-// where this backend and Dexie's nested key path genuinely differ.
-func TestEdgeIsAColumnNotAPath(t *testing.T) {
-	s := parse(t, "apptest.proto")
-	user := entity(t, s, "apptest.User")
-	tenant, ok := user.Prop("tenant")
-	require.True(t, ok)
-
-	path, err := entsql.New().StorePath(tenant)
-	require.NoError(t, err)
-	require.Equal(t, schema.StorePath{"user_tenant"}, path)
 }
 
 // TestTableNameIsPinned: ent's own default is a snake-cased plural, so leaving

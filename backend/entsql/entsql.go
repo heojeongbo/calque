@@ -10,8 +10,10 @@
 // per-entity generated types, so `predicate.Robot` and `predicate.Run` are
 // distinct named types with no common method set and nothing can abstract over
 // them. The Go target therefore renders ent calls directly, and this package
-// contributes what a backend always contributes — capabilities, store paths,
-// codecs — plus the ent-specific decisions the target asks it for.
+// contributes what a backend always contributes — capabilities and codecs —
+// plus the ent-specific decisions the target asks it for. Where a value lives
+// is ent's business: an edge becomes a single foreign-key column named by
+// ent's own convention, not a path into a nested object.
 package entsql
 
 import (
@@ -80,10 +82,8 @@ func (b *Backend) Capabilities() gen.Capabilities {
 		// The load-bearing difference from Dexie.
 		UniqueCompoundIndex: true,
 		PartialIndex:        true,
-		// An edge is a foreign-key column, not a path into a nested object.
-		NestedKeyPath: false,
-		BinaryKey:     true,
-		Transactions:  true,
+		BinaryKey:           true,
+		Transactions:        true,
 		Codecs: []gen.CodecName{
 			gen.CodecIdentity,
 			gen.CodecUUIDString,
@@ -100,31 +100,6 @@ func (b *Backend) Capabilities() gen.Capabilities {
 		caps.MaxIndexArity = 32
 	}
 	return caps
-}
-
-// StorePath is the column a prop lives in.
-//
-// An edge becomes a single foreign-key column named after the entity and the
-// edge — `robot_tenant` — which is ent's own convention and what the physical
-// schema already has. It is one name, not a path, because SQL has no nested
-// key path to reach through.
-func (b *Backend) StorePath(p schema.Prop) (schema.StorePath, error) {
-	return schema.VisitProp[schema.StorePath](p, storePathVisitor{})
-}
-
-type storePathVisitor struct{}
-
-func (storePathVisitor) VisitField(f *schema.Field) (schema.StorePath, error) {
-	return schema.StorePath{schema.StoreName(f.Name())}, nil
-}
-
-func (storePathVisitor) VisitEdge(e *schema.Edge) (schema.StorePath, error) {
-	if e.Entity() == nil {
-		return nil, fmt.Errorf("entsql: %s is not attached to an entity", e.Name())
-	}
-	return schema.StorePath{schema.StoreName(
-		strings.ToLower(e.Entity().Name()) + "_" + string(e.Name()),
-	)}, nil
 }
 
 // Codec is what a value becomes on the way into a column.
@@ -168,30 +143,3 @@ func (b *Backend) TableName(e *schema.Entity) string {
 // It is not protoc-gen-go's: `device_id` is `DeviceID` here and `DeviceId`
 // there. A generator emitting both has to spell it both ways.
 func (b *Backend) EntIdent(p schema.Prop) string { return entname.Pascal(string(p.Name())) }
-
-func (b *Backend) Lower(s *schema.Schema) (*gen.Lowered, error) {
-	l := &gen.Lowered{Schema: s, Backend: b.Name(), Tables: map[*schema.Entity]*gen.Table{}}
-
-	for _, e := range s.Entities() {
-		if e.Key() == nil {
-			return nil, fmt.Errorf("entsql: %s has no key", e.FullName())
-		}
-
-		t := &gen.Table{
-			Entity: e,
-			Codec:  map[schema.Prop]gen.CodecName{},
-			Extra:  map[string]any{"dialect": string(b.opts.Dialect)},
-		}
-
-		for _, p := range e.Props() {
-			codec, err := b.Codec(p)
-			if err != nil {
-				return nil, fmt.Errorf("entsql: %s.%s: %w", e.FullName(), p.Name(), err)
-			}
-			t.Codec[p] = codec
-		}
-
-		l.Tables[e] = t
-	}
-	return l, nil
-}

@@ -34,7 +34,7 @@ type ValueName string
 //
 // It belongs to the backend, not to the schema: whether an edge's foreign key
 // is called "tenant" or "tenant_id" is a decision a store makes, which is why
-// nothing on Prop returns one and gen.Backend.StorePath does.
+// nothing on Prop returns one and each backend computes its own.
 type StoreName string
 
 // StorePath is a StoreName sequence.

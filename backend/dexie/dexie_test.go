@@ -162,7 +162,6 @@ func TestCapabilities(t *testing.T) {
 	require.True(t, caps.UniqueCompoundIndex, "Dexie holds `&[a+b]`")
 	require.False(t, caps.PartialIndex, "IndexedDB has no partial index")
 	require.False(t, caps.BinaryKey, "which is why a uuid is stored as text")
-	require.True(t, caps.NestedKeyPath)
 	require.True(t, caps.Supports(gen.CodecUUIDString))
 }
 
@@ -198,33 +197,6 @@ func TestUUIDBecomesText(t *testing.T) {
 	codec, err = b.Codec(tenant)
 	require.NoError(t, err)
 	require.Equal(t, gen.CodecUUIDString, codec)
-}
-
-func TestLowerCarriesTheSchemaString(t *testing.T) {
-	s := parse(t, "apptest.proto")
-	l, err := configured(t, dexie.CompatORMTS).Lower(s)
-	require.NoError(t, err)
-
-	table, err := l.Table(entity(t, s, "apptest.User"))
-	require.NoError(t, err)
-	require.Equal(t, "&id,[alias+tenant.id]", table.Extra["stores"])
-}
-
-// TestEdgeIsAPathNotAColumn is the other half of entsql's
-// TestEdgeIsAColumnNotAPath: the same edge, and the whole reason StorePath
-// returns a sequence rather than a string.
-//
-// It is a direct call because Lower no longer makes one. It used to, to fill a
-// per-prop path map that nothing read; asking the backend here is what keeps a
-// StorePath bug from having to be found in a golden diff.
-func TestEdgeIsAPathNotAColumn(t *testing.T) {
-	s := parse(t, "apptest.proto")
-	tenant, ok := entity(t, s, "apptest.User").Prop("tenant")
-	require.True(t, ok)
-
-	path, err := configured(t, dexie.CompatORMTS).StorePath(tenant)
-	require.NoError(t, err)
-	require.Equal(t, schema.StorePath{"tenant", "id"}, path)
 }
 
 // TestAcceptsIsPerKindOnceStrict: compat accepts everything by definition, and

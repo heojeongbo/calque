@@ -8,26 +8,6 @@ import (
 	"github.com/heojeongbo/calque/gen"
 )
 
-// nesting is a store that indexes a path into a nested object, like IndexedDB.
-func nesting() *fakeBackend {
-	return &fakeBackend{name: "nesting", caps: gen.Capabilities{
-		NestedKeyPath:       true,
-		UniqueCompoundIndex: true,
-		Transactions:        true,
-		Codecs:              []gen.CodecName{gen.CodecIdentity, gen.CodecUUIDString},
-	}}
-}
-
-// flattening is a store that gives an edge a column of its own, like SQL.
-func flattening() *fakeBackend {
-	return &fakeBackend{name: "flattening", caps: gen.Capabilities{
-		NestedKeyPath:       false,
-		UniqueCompoundIndex: true,
-		Transactions:        true,
-		Codecs:              []gen.CodecName{gen.CodecIdentity, gen.CodecUUIDString},
-	}}
-}
-
 // TestEdgeMembersAreIndexable is the bug this file was added for.
 //
 // An edge's own type is message, which is never orderable, so asking whether it
@@ -36,21 +16,19 @@ func flattening() *fakeBackend {
 // column in one that does not -- and either way the type that matters is the
 // key's.
 //
-// The guard used to skip the check only when the backend could NOT nest, which
-// is backwards: the store that reaches the key as a nested path is the one that
-// most obviously can index it. apptest's `slug` index spans a field and an edge,
-// so both backends here have to accept it.
+// The guard used to be keyed on a NestedKeyPath capability, written the wrong
+// way round: it skipped the check only when the backend could NOT nest, so the
+// store that reaches the key as a nested path -- the one that most obviously
+// can index it -- was the one refused. The capability is gone (nothing else
+// ever read it), and the check asks about the key's type unconditionally.
+// apptest's `slug` index spans a field and an edge, and has to be accepted.
 func TestEdgeMembersAreIndexable(t *testing.T) {
 	s := fixtureSchema(t)
 
-	for _, b := range []*fakeBackend{nesting(), flattening()} {
-		t.Run(b.Name(), func(t *testing.T) {
-			found := gen.CheckCapabilities(s, b)
-			for _, sf := range found {
-				require.NotEqual(t, gen.ShortfallUnorderableMember, sf.Kind,
-					"an edge is indexed by its target's key: %s", sf)
-			}
-		})
+	found := gen.CheckCapabilities(s, relationalStore())
+	for _, sf := range found {
+		require.NotEqual(t, gen.ShortfallUnorderableMember, sf.Kind,
+			"an edge is indexed by its target's key: %s", sf)
 	}
 }
 

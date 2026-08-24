@@ -135,8 +135,6 @@ func (b *Backend) Capabilities() gen.Capabilities {
 		// IndexedDB has no partial index, so a unique index cannot be narrowed
 		// to the rows that are still there.
 		PartialIndex: false,
-		// It can index a path into a nested object: "tenant.id".
-		NestedKeyPath: true,
 		// A byte array cannot be a key, which is why a uuid is stored as text.
 		BinaryKey:    false,
 		Transactions: true,
@@ -148,23 +146,27 @@ func (b *Backend) Capabilities() gen.Capabilities {
 	}
 }
 
-// StorePath is where a prop's value lives in a row.
+// storePath is where a prop's value lives in a row.
 //
 // An edge is stored as its target's key under the edge's own name, which
-// IndexedDB indexes as a nested key path.
-func (b *Backend) StorePath(p schema.Prop) (schema.StorePath, error) {
-	return schema.VisitProp[schema.StorePath](p, storePathVisitor{compat: b.compat()})
+// IndexedDB indexes as a nested key path. This is the only place the answer is
+// computed: every key part and index member in a schema string is a rendering
+// of it. There used to be three overlapping computations -- one per visitor --
+// which is exactly the duplicate-name-computation failure the name types exist
+// to prevent.
+func storePath(p schema.Prop, compat bool) (schema.StorePath, error) {
+	return schema.VisitProp[schema.StorePath](p, pathVisitor{compat: compat})
 }
 
-type storePathVisitor struct{ compat bool }
+type pathVisitor struct{ compat bool }
 
-func (v storePathVisitor) VisitField(f *schema.Field) (schema.StorePath, error) {
+func (v pathVisitor) VisitField(f *schema.Field) (schema.StorePath, error) {
 	return schema.StorePath{schema.StoreName(name(f, v.compat))}, nil
 }
 
-func (v storePathVisitor) VisitEdge(e *schema.Edge) (schema.StorePath, error) {
+func (v pathVisitor) VisitEdge(e *schema.Edge) (schema.StorePath, error) {
 	if e.Target() == nil || e.Target().Key() == nil {
-		return nil, fmt.Errorf("dexie: %s points at an entity with no key", e.Name())
+		return nil, fmt.Errorf("%s points at an entity with no key", e.Name())
 	}
 	// Both components go through name(). The second one is read off the embedded
 	// ref, which protoc-gen-es builds from the same descriptor and therefore
@@ -175,6 +177,17 @@ func (v storePathVisitor) VisitEdge(e *schema.Edge) (schema.StorePath, error) {
 		schema.StoreName(name(e, v.compat)),
 		schema.StoreName(name(e.Target().Key(), v.compat)),
 	}, nil
+}
+
+// render spells a prop's path the way this store writes it: components joined
+// with ".", which is IndexedDB's nested key path syntax -- the spelling
+// StorePath.String happens to share.
+func (b *Backend) render(p schema.Prop) (string, error) {
+	path, err := storePath(p, b.compat())
+	if err != nil {
+		return "", err
+	}
+	return path.String(), nil
 }
 
 // Codec is how a value is written.
@@ -200,38 +213,6 @@ func (b *Backend) Codec(p schema.Prop) (gen.CodecName, error) {
 	}
 }
 
-func (b *Backend) Lower(s *schema.Schema) (*gen.Lowered, error) {
-	l := &gen.Lowered{Schema: s, Backend: b.Name(), Tables: map[*schema.Entity]*gen.Table{}}
-
-	for _, e := range s.Entities() {
-		if e.Key() == nil {
-			return nil, fmt.Errorf("dexie: %s has no key", e.FullName())
-		}
-
-		stores, err := b.SchemaString(e)
-		if err != nil {
-			return nil, err
-		}
-
-		t := &gen.Table{
-			Entity: e,
-			Codec:  map[schema.Prop]gen.CodecName{},
-			Extra:  map[string]any{"stores": stores},
-		}
-
-		for _, p := range e.Props() {
-			codec, err := b.Codec(p)
-			if err != nil {
-				return nil, fmt.Errorf("dexie: %s.%s: %w", e.FullName(), p.Name(), err)
-			}
-			t.Codec[p] = codec
-		}
-
-		l.Tables[e] = t
-	}
-	return l, nil
-}
-
 // SchemaString builds the `version().stores()` value for one entity.
 //
 // The grammar: the primary key first with "&", then every other candidate key —
@@ -239,12 +220,20 @@ func (b *Backend) Lower(s *schema.Schema) (*gen.Lowered, error) {
 // gets no "&" because Dexie has no unique form of one, which is exactly how the
 // uniqueness silently disappears; Capabilities says so and the run reports it.
 func (b *Backend) SchemaString(e *schema.Entity) (string, error) {
+	if e.Key() == nil {
+		return "", fmt.Errorf("dexie: %s has no key", e.FullName())
+	}
+
 	var sb strings.Builder
 	// The key goes through name() like everything else. It reads as though it
 	// could not matter -- every key in the corpus is `id` -- but a multi-word
 	// key would have been spelled wrong even with compat off, which is the one
 	// place this bug could have survived the fix.
-	sb.WriteString("&" + name(e.Key(), b.compat()))
+	key, err := b.render(e.Key())
+	if err != nil {
+		return "", err
+	}
+	sb.WriteString("&" + key)
 
 	for _, key := range e.Keys() {
 		if key == schema.Elem(e.Key()) {
@@ -260,26 +249,31 @@ func (b *Backend) SchemaString(e *schema.Entity) (string, error) {
 }
 
 func (b *Backend) keyPart(key schema.Elem) (string, error) {
-	return schema.VisitElem[string](key, keyPartVisitor{compat: b.compat()})
+	return schema.VisitElem[string](key, keyPartVisitor{b: b})
 }
 
-type keyPartVisitor struct{ compat bool }
+type keyPartVisitor struct{ b *Backend }
 
 func (v keyPartVisitor) VisitField(f *schema.Field) (string, error) {
-	return "&" + name(f, v.compat), nil
+	part, err := v.b.render(f)
+	if err != nil {
+		return "", err
+	}
+	return "&" + part, nil
 }
 
 func (v keyPartVisitor) VisitEdge(e *schema.Edge) (string, error) {
-	if e.Target() == nil || e.Target().Key() == nil {
-		return "", fmt.Errorf("%s points at an entity with no key", e.Name())
+	part, err := v.b.render(e)
+	if err != nil {
+		return "", err
 	}
-	return "&" + name(e, v.compat) + "." + name(e.Target().Key(), v.compat), nil
+	return "&" + part, nil
 }
 
 func (v keyPartVisitor) VisitIndex(idx *schema.Index) (string, error) {
 	parts := make([]string, 0, len(idx.Props()))
 	for _, p := range idx.Props() {
-		part, err := schema.VisitProp[string](p, indexMemberVisitor{compat: v.compat})
+		part, err := v.b.render(p)
 		if err != nil {
 			return "", fmt.Errorf("{indexes}(%s): %w", idx.Name(), err)
 		}
@@ -296,7 +290,7 @@ func (v keyPartVisitor) VisitIndex(idx *schema.Index) (string, error) {
 	// multi-member one is queryable, because that branch searches by key path,
 	// but it is not unique -- and Dexie holds `&[a+b]` perfectly well, which is
 	// measured in the runtime package's tests rather than assumed here.
-	if v.compat {
+	if v.b.compat() {
 		return "[" + strings.Join(parts, "+") + "]", nil
 	}
 
@@ -311,19 +305,6 @@ func (v keyPartVisitor) VisitIndex(idx *schema.Index) (string, error) {
 		return prefix + parts[0], nil
 	}
 	return prefix + "[" + strings.Join(parts, "+") + "]", nil
-}
-
-type indexMemberVisitor struct{ compat bool }
-
-func (v indexMemberVisitor) VisitField(f *schema.Field) (string, error) {
-	return name(f, v.compat), nil
-}
-
-func (v indexMemberVisitor) VisitEdge(e *schema.Edge) (string, error) {
-	if e.Target() == nil || e.Target().Key() == nil {
-		return "", fmt.Errorf("%s points at an entity with no key", e.Name())
-	}
-	return name(e, v.compat) + "." + name(e.Target().Key(), v.compat), nil
 }
 
 func (b *Backend) compat() bool { return b.opts.Compat == CompatORMTS }

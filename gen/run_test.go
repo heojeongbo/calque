@@ -47,10 +47,6 @@ func (b *fakeBackend) Capabilities() gen.Capabilities      { return b.caps }
 func (b *fakeBackend) Configure(*gen.Config, string) error { return nil }
 func (b *fakeBackend) Strict() bool                        { return !b.lenient }
 
-func (b *fakeBackend) StorePath(p schema.Prop) (schema.StorePath, error) {
-	return schema.StorePath{schema.StoreName(p.Name())}, nil
-}
-
 func (b *fakeBackend) Codec(p schema.Prop) (gen.CodecName, error) {
 	if b.codec != "" {
 		return b.codec, nil
@@ -61,22 +57,6 @@ func (b *fakeBackend) Codec(p schema.Prop) (gen.CodecName, error) {
 	return gen.CodecIdentity, nil
 }
 
-func (b *fakeBackend) Lower(s *schema.Schema) (*gen.Lowered, error) {
-	l := &gen.Lowered{Schema: s, Backend: b.name, Tables: map[*schema.Entity]*gen.Table{}}
-	for _, e := range s.Entities() {
-		table := &gen.Table{Entity: e, Codec: map[schema.Prop]gen.CodecName{}}
-		for _, p := range e.Props() {
-			codec, err := b.Codec(p)
-			if err != nil {
-				return nil, err
-			}
-			table.Codec[p] = codec
-		}
-		l.Tables[e] = table
-	}
-	return l, nil
-}
-
 // documentStore is Dexie-shaped: no unique compound index, no partial index,
 // no binary key.
 func documentStore() *fakeBackend {
@@ -85,7 +65,6 @@ func documentStore() *fakeBackend {
 		caps: gen.Capabilities{
 			UniqueCompoundIndex: false,
 			PartialIndex:        false,
-			NestedKeyPath:       true,
 			BinaryKey:           false,
 			Transactions:        true,
 			Codecs:              []gen.CodecName{gen.CodecIdentity, gen.CodecUUIDString, gen.CodecJSON},
@@ -100,7 +79,6 @@ func relationalStore() *fakeBackend {
 		caps: gen.Capabilities{
 			UniqueCompoundIndex: true,
 			PartialIndex:        true,
-			NestedKeyPath:       false,
 			BinaryKey:           true,
 			Transactions:        true,
 			Codecs:              []gen.CodecName{gen.CodecIdentity, gen.CodecUUIDString, gen.CodecJSON},
@@ -336,15 +314,14 @@ var _ = fmt.Sprintf // keep fmt if the file is trimmed
 
 // TestStorelessTargetNeedsNoBackend: the whole point of the interface.
 //
-// It also asserts what a storeless target is handed: nil where the store's
-// decisions would be. A target that reaches for them is a bug, and one that does
-// not cannot be refused for a shortfall in a store it never asked about.
+// It also asserts what a storeless target is handed: nil where the backend
+// would be. A target that reaches for it is a bug, and one that does not
+// cannot be refused for a shortfall in a store it never asked about.
 func TestStorelessTargetNeedsNoBackend(t *testing.T) {
 	s := fixtureSchema(t)
 
-	var sawLowered, sawBackend bool
+	var sawBackend bool
 	tgt := &storelessTarget{fakeTarget{name: "svc", emit: func(g *gen.Generator) ([]gen.File, error) {
-		sawLowered = g.Lowered() != nil
 		sawBackend = g.Backend() != nil
 		return []gen.File{{Name: "x.proto", Body: []byte("edition = \"2023\";\n")}}, nil
 	}}}
@@ -355,7 +332,6 @@ func TestStorelessTargetNeedsNoBackend(t *testing.T) {
 	out, err := gen.Run(s, config(t, "version: 1\ntargets:\n  - target: svc\n"), r)
 	require.NoError(t, err)
 	require.Equal(t, []string{"x.proto"}, out.Names())
-	require.False(t, sawLowered, "a storeless target gets no Lowered")
 	require.False(t, sawBackend, "a storeless target gets no Backend")
 }
 

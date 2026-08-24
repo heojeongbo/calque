@@ -202,7 +202,8 @@ func checkIndex(idx *schema.Index, caps Capabilities, backend, at string) Shortf
 // edge in every index as an error -- which is what happened, to backends that
 // support nested key paths, because the guard was written the other way round.
 // Whether the backend reaches the key as `holder.id` or as a flattened
-// `holder_id` column is StorePath's answer and does not change the type.
+// `holder_id` column is the backend's own spelling and does not change the
+// type.
 func checkMember(p schema.Prop, where, backend string) Shortfalls {
 	t := p.Type()
 	if edge, ok := p.(*schema.Edge); ok {
