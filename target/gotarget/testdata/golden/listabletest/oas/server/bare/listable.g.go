@@ -15,6 +15,7 @@ import (
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
 	emptypb "google.golang.org/protobuf/types/known/emptypb"
+	math "math"
 )
 
 type ShelfServiceServer struct {
@@ -383,6 +384,9 @@ func (s BookServiceServer) List(ctx context.Context, req *oas.BookListRequest) (
 
 	BookSelectInit(q, req.GetSelect())
 	if n := req.GetLimit(); n > 0 {
+		if n > math.MaxInt32 {
+			n = math.MaxInt32
+		}
 		q.Limit(int(n))
 	}
 

@@ -60,6 +60,14 @@ func writePlans(g interface{ Warnf(string, ...any) }, e *entity, set query.Set) 
 	w.add = check("add", "Add", name+"AddRequest")
 	w.patch = check("patch", "Patch", name+"PatchRequest")
 	w.erase = check("erase", "Erase", name+"Ref")
+	if _, ok := set.Plan("list"); ok {
+		// Named on every build, because a silent gap is the predecessor's
+		// pattern: the client gains the list query descriptor, the table gains
+		// nothing, and what a browser store's listing should mean is a
+		// decision this target has not made yet.
+		g.Warnf("%s: the schema declares list; the ts table does not emit it yet, and the client's list descriptor still works",
+			e.def.FullName())
+	}
 	return w
 }
 

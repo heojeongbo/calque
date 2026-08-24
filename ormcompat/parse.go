@@ -191,12 +191,64 @@ func checkVocabulary(fd protoreflect.FileDescriptor, diags *schema.Diagnostics) 
 	return nil
 }
 
-// unknown reports whether a decoded option kept bytes it could not name.
+// unknown reports whether a decoded option kept bytes it could not name,
+// anywhere in it.
+//
+// The walk is recursive on purpose. Unknown bytes land on the message that
+// could not name them, and a vocabulary grows by nesting -- `list` is a field
+// of RpcOptions, which is a field of MessageOptions -- so a check that read
+// only the top level answered no for exactly the kind of addition the
+// vocabulary actually gets. A schema saying `list: {...}` to a calque that
+// predates the word must be an error naming the upgrade, not four silently
+// dropped bytes and a List that never generates.
 func unknown(v any) bool {
 	m, ok := v.(proto.Message)
 	if !ok || m == nil {
 		return false
 	}
 	r := m.ProtoReflect()
-	return r.IsValid() && len(r.GetUnknown()) > 0
+	if !r.IsValid() {
+		return false
+	}
+	return unknownDeep(r)
+}
+
+func unknownDeep(m protoreflect.Message) bool {
+	if len(m.GetUnknown()) > 0 {
+		return true
+	}
+	found := false
+	m.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		switch {
+		case fd.IsList() && fd.Kind() == protoreflect.MessageKind:
+			l := v.List()
+			for i := 0; i < l.Len(); i++ {
+				if unknownDeep(l.Get(i).Message()) {
+					found = true
+					return false
+				}
+			}
+		case fd.IsMap():
+			if fd.MapValue().Kind() != protoreflect.MessageKind {
+				return true
+			}
+			v.Map().Range(func(_ protoreflect.MapKey, mv protoreflect.Value) bool {
+				if unknownDeep(mv.Message()) {
+					found = true
+					return false
+				}
+				return true
+			})
+			if found {
+				return false
+			}
+		case fd.Kind() == protoreflect.MessageKind || fd.Kind() == protoreflect.GroupKind:
+			if unknownDeep(v.Message()) {
+				found = true
+				return false
+			}
+		}
+		return true
+	})
+	return found
 }

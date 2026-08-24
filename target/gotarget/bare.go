@@ -13,6 +13,7 @@ import (
 
 var (
 	contextPkg  = protogen.GoImportPath("context")
+	mathPkg     = protogen.GoImportPath("math")
 	timePkg     = protogen.GoImportPath("time")
 	codesPkg    = protogen.GoImportPath("google.golang.org/grpc/codes")
 	statusPkg   = protogen.GoImportPath("google.golang.org/grpc/status")

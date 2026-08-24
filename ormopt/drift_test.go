@@ -299,4 +299,19 @@ func TestUserFacingMatchesVendored(t *testing.T) {
 	}
 	require.Equal(t, vendored.Extensions, user.Extensions,
 		"the two trees must hang the same extensions off the same descriptor options")
+
+	// The published tree also carries upstream's order and patch_op files,
+	// which calque does not vendor internally -- they travel with the tree so
+	// a schema using them upstream-side keeps compiling. Nothing else pins
+	// them, so this does: they must be upstream's, exactly.
+	extras := shapeOf(t, []string{"../proto/orm"},
+		"orm/order.proto",
+		"orm/patch_op.proto",
+	)
+	upstreamExtras := shapeOf(t, []string{"../testdata/proto/_upstream"},
+		"orm/order.proto",
+		"orm/patch_op.proto",
+	)
+	assertSameShape(t, upstreamExtras, extras,
+		"the published tree's order/patch_op files have drifted from upstream's")
 }

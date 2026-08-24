@@ -44,6 +44,12 @@ func (e *emitter) emitList(gf *protogen.GeneratedFile, b *bare, m *protogen.Meth
 		return fmt.Errorf("%s needs exactly one oneof, because that is where the arms are", filterMsg.Desc.Name())
 	}
 	oneof := filterMsg.Oneofs[0]
+	sel := fieldNamed(m.Input, schema.ProtoName("select"))
+	limit := fieldNamed(m.Input, schema.ProtoName("limit"))
+	items := fieldNamed(m.Output, schema.ProtoName("items"))
+	if items == nil {
+		return fmt.Errorf("%s has no items field (the contract and the schema disagree)", m.Output.Desc.Name())
+	}
 	which := "Which" + oneof.GoName
 	casePrefix := filterMsg.GoIdent.GoName + "_"
 	caseOf := func(f *protogen.Field) string {
@@ -80,6 +86,17 @@ func (e *emitter) emitList(gf *protogen.GeneratedFile, b *bare, m *protogen.Meth
 		}
 	}
 
+	// The reverse direction is a warning rather than an error: a hand-extended
+	// contract may carry arms the schema does not know, and they answer
+	// Unimplemented at run time -- worth saying at generate time, where the
+	// person who can fix it is looking.
+	for _, f := range oneof.Fields {
+		if !planHasArm(plan, int32(f.Desc.Number())) {
+			e.gen.Warnf("%s: %s's %s arm is in the contract and not in the schema's list filters; a request using it answers Unimplemented",
+				b.entity.FullName(), filterMsg.Desc.Name(), f.Desc.Name())
+		}
+	}
+
 	gf.P("\t\tcase ", notSet, ":")
 	gf.P("\t\t\tcontinue")
 	gf.P("\t\tdefault:")
@@ -87,9 +104,21 @@ func (e *emitter) emitList(gf *protogen.GeneratedFile, b *bare, m *protogen.Meth
 	gf.P("\t\t}")
 	gf.P("\t}")
 	gf.P()
-	gf.P("\t", name, "SelectInit(q, req.GetSelect())")
-	if plan.Limit {
+	// select and limit degrade rather than refuse: a hand-shaped contract
+	// missing one simply does not get the behaviour, the same room every
+	// hand-written extension is left. The wire limit is uint64 and ent's is
+	// int, so the cap is clamped -- an unchecked conversion would turn a huge
+	// limit into a negative one, which some stores read as "no limit at all",
+	// the exact opposite of what a row cap is for.
+	if sel != nil {
+		gf.P("\t", name, "SelectInit(q, req.GetSelect())")
+	}
+	if plan.Limit && limit != nil {
+		maxInt32 := gf.QualifiedGoIdent(mathPkg.Ident("MaxInt32"))
 		gf.P("\tif n := req.GetLimit(); n > 0 {")
+		gf.P("\t\tif n > ", maxInt32, " {")
+		gf.P("\t\t\tn = ", maxInt32)
+		gf.P("\t\t}")
 		gf.P("\t\tq.Limit(int(n))")
 		gf.P("\t}")
 	}
@@ -109,6 +138,16 @@ func (e *emitter) emitList(gf *protogen.GeneratedFile, b *bare, m *protogen.Meth
 	gf.P("}")
 	gf.P()
 	return nil
+}
+
+// planHasArm says whether the schema's list declares the arm.
+func planHasArm(plan *query.Plan, number int32) bool {
+	for _, fl := range plan.Filters {
+		if fl.Number == number {
+			return true
+		}
+	}
+	return false
 }
 
 // oneofFieldByNumber finds an arm by the number the schema's plan carries.

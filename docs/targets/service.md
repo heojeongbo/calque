@@ -78,7 +78,7 @@ it always has.
 |---|---|
 | `service <E>Service` | always, even with no operations — the TypeScript target reads it to decide there is a table |
 | `<E>AddRequest` | `add` |
-| `<E>Ref`, `<E>RefBy<Index>` | any of `get`, `patch`, `erase` |
+| `<E>Ref`, `<E>RefBy<Index>` | any of `get`, `patch`, `erase`, `list` — a filter's `ref` arm needs it |
 | `<E>Select` | `get` or `list` |
 | `<E>GetRequest` | `get` |
 | `<E>PatchRequest` | `patch` |

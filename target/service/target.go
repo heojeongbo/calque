@@ -231,8 +231,9 @@ func (t *Target) emitFile(f *file) ([]byte, error) {
 // emitEntity writes one entity's service and messages.
 //
 // Which messages exist depends on which operations the entity declared: Ref is
-// needed by get, patch and erase; Select only by get; and the two request bodies
-// by the operation named after them. An entity that declares nothing still gets an
+// needed by get, patch, erase and list -- a filter's ref arm names rows by it;
+// Select by get and list; and the request bodies by the operation named after
+// them. An entity that declares nothing still gets an
 // empty service, which is what the generator being replaced emits and what the
 // TypeScript target looks for to decide there is a table at all.
 func (t *Target) emitEntity(f *prow.File, e *entity, imports *imports, outName func(string) string, self string) error {

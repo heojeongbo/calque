@@ -51,8 +51,9 @@ var invalidFixtures = map[string]string{
 	"erased_not_nullable": "being null is how it says the row is still there",
 	"erased_two":          "there can be only one erased field",
 
-	"list_filter_not_edge": "alias is a field, and a filter narrows by an edge",
-	"list_filter_renamed":  "owner is field 2, not 7",
+	"list_filter_not_edge":  "alias is a field, and a filter narrows by an edge",
+	"list_filter_renamed":   "owner is field 2, not 7",
+	"list_filter_duplicate": "owner is already filters[0]",
 
 	"back_ref_not_found":       "which invalid.T does not have",
 	"back_ref_name_mismatch":   "back reference names wrong",

@@ -33,8 +33,15 @@ func resolveList(e *Entity, diags *Diagnostics) {
 	}
 
 	e.listFilters = nil
+	seen := map[int32]int{}
 	for n, ref := range e.spec.List.Filters {
 		where := fmt.Sprintf("{rpc}(list).filters[%d]", n)
+
+		if prev, dup := seen[ref.Number]; dup {
+			at.Addf(where, "%s is already filters[%d]; a duplicate arm would make the generated oneof invalid", ref.Name, prev)
+			continue
+		}
+		seen[ref.Number] = n
 
 		p, ok := e.Prop(ref.Name)
 		if !ok {
