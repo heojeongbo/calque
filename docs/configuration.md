@@ -67,7 +67,7 @@ entries claim the same output path, the error names both.
 
 | target | backends it accepts |
 |---|---|
-| `ts` | `dexie` |
+| `ts` | `dexie`, `memory` |
 | `go` | `entsql` |
 | `service` | none — it is storeless |
 
@@ -141,6 +141,20 @@ An accepted shortfall still warns on every build. The kinds are
 not one of them fails listing the ones that are. It is a list rather than a
 boolean so that accepting one kind does not accept the next kind nobody has
 looked at. See [Migrating](migrating.md).
+
+### `memory:`
+
+| key | default | values | |
+|---|---|---|---|
+| `deny` | | capability names | capabilities to answer false, so a refusal can be exercised through a real backend |
+| `max_index_arity` | `0` | | caps the widest compound index; `0` means no limit |
+| `accept` | | shortfall kinds | capability shortfalls to warn about rather than refuse, exactly as dexie's |
+
+The memory backend is the reference store: a `Map` per table in
+`@heojeongbo/calque-memory`, for tests and for the conformance suite. `deny`
+changes what the run claims, not what the store does — the deniable names are
+`unique_compound_index`, `partial_index`, `binary_key` and `transactions`, and
+one that is not fails listing the ones that are.
 
 ### `entsql:`
 

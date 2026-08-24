@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/heojeongbo/calque/backend/dexie"
+	"github.com/heojeongbo/calque/backend/memory"
 	"github.com/heojeongbo/calque/calquetest"
 	"github.com/heojeongbo/calque/gen"
 	"github.com/heojeongbo/calque/ormcompat"
@@ -14,6 +15,11 @@ import (
 
 // generate runs the target over the fixture the way the plugin does.
 func generate(t *testing.T, cfgDoc string) *gen.Output {
+	t.Helper()
+	return generateWith(t, cfgDoc, gen.NewRegistry().Target(ts.New()).Backend(dexie.New()))
+}
+
+func generateWith(t *testing.T, cfgDoc string, r *gen.Registry) *gen.Output {
 	t.Helper()
 
 	// The whole valid corpus, not just apptest: erased carries soft delete, a
@@ -34,7 +40,6 @@ func generate(t *testing.T, cfgDoc string) *gen.Output {
 	cfg, err := gen.ParseConfig([]byte(cfgDoc), "calque.yaml")
 	require.NoError(t, err)
 
-	r := gen.NewRegistry().Target(ts.New()).Backend(dexie.New())
 	out, err := gen.Run(s, cfg, r, gen.WithDescriptors(req, files))
 	require.NoError(t, err)
 	return out
@@ -51,6 +56,17 @@ const defaultConfig = "version: 1\ntargets:\n  - {target: ts, backend: dexie}\n"
 // UPDATE_GOLDEN=1 rewrites them.
 func TestGolden(t *testing.T) {
 	calquetest.Golden(t, "testdata/golden", generate(t, defaultConfig))
+}
+
+// TestGoldenMemory pins the same corpus over the memory backend: the same
+// control flow with the store's share answered differently -- _get and _find
+// for the lookups, a structured schema literal, the memory runtime's import.
+// The pair of golden trees is the seam made visible: diff them and every line
+// that differs is a line the backend owns.
+func TestGoldenMemory(t *testing.T) {
+	calquetest.Golden(t, "testdata/golden_memory", generateWith(t,
+		"version: 1\ntargets:\n  - {target: ts, backend: memory}\n",
+		gen.NewRegistry().Target(ts.New()).Backend(memory.New())))
 }
 
 // TestRuntimeSpecifierIsConfigurable: the import the generated code carries is

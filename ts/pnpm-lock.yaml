@@ -46,6 +46,31 @@ importers:
         specifier: ^4.1.4
         version: 4.1.10(@vitest/coverage-v8@4.1.10)(vite@8.2.1(esbuild@0.27.7))
 
+  packages/memory:
+    dependencies:
+      '@heojeongbo/calque-runtime':
+        specifier: workspace:0.1.0
+        version: link:../runtime
+    devDependencies:
+      '@bufbuild/protobuf':
+        specifier: ^2.12.0
+        version: 2.14.0
+      '@connectrpc/connect':
+        specifier: ^2.1.1
+        version: 2.1.2(@bufbuild/protobuf@2.14.0)
+      '@vitest/coverage-v8':
+        specifier: ^4.1.4
+        version: 4.1.10(vitest@4.1.10)
+      tsup:
+        specifier: ^8.2.4
+        version: 8.5.1(postcss@8.5.26)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.5.4
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.4
+        version: 4.1.10(@vitest/coverage-v8@4.1.10)(vite@8.2.1(esbuild@0.27.7))
+
   packages/runtime:
     devDependencies:
       '@bufbuild/protobuf':

@@ -3,6 +3,7 @@ package cmd
 import (
 	"github.com/heojeongbo/calque/backend/dexie"
 	"github.com/heojeongbo/calque/backend/entsql"
+	"github.com/heojeongbo/calque/backend/memory"
 	"github.com/heojeongbo/calque/gen"
 	"github.com/heojeongbo/calque/target/gotarget"
 	"github.com/heojeongbo/calque/target/service"
@@ -23,5 +24,6 @@ func Registry() *gen.Registry {
 		Target(gotarget.New()).
 		Target(service.New()).
 		Backend(dexie.New()).
-		Backend(entsql.New())
+		Backend(entsql.New()).
+		Backend(memory.New())
 }
