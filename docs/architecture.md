@@ -208,14 +208,17 @@ entities in `gen.Run`, with no intermediate structure to fill.
 
 Before that there were four more. `query.Derive` was a plan AST turning an
 entity into its lookups, arguments, guards and assignments, with tests and no
-callers. `(orm.edge)`'s `bind:` was parsed onto `EdgeSpec` and read by nothing
-— it still parses, because a schema that carries one is not wrong, but it is
-not carried any further. `Index.Refs()`, `StorePath.Equal()` and `tsw.Raw()`
-were written for a caller who never came.
+callers — deleted for it, and back now that its caller exists: the TypeScript
+target renders every emitted method from its plans, which is conformance
+item 2 closing in the order it should have been built the first time.
+`(orm.edge)`'s `bind:` was parsed onto `EdgeSpec` and read by nothing — it
+still parses, because a schema that carries one is not wrong, but it is not
+carried any further. `Index.Refs()`, `StorePath.Equal()` and `tsw.Raw()` were
+written for a caller who never came.
 
 A seam that has been unwired long enough to be documented as unwired is not a
-seam; it is a design nobody has had to keep honest. What conformance item 2
-needs is still needed, and it gets built against the target that consumes it.
+seam; it is a design nobody has had to keep honest. What returns, returns with
+the consumer that keeps it that way.
 
 ## Target-specific backend extensions
 

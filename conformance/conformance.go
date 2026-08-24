@@ -20,11 +20,16 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
+
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 
 	"github.com/heojeongbo/calque/calquetest"
 	"github.com/heojeongbo/calque/gen"
 	"github.com/heojeongbo/calque/ormcompat"
+	"github.com/heojeongbo/calque/schema"
 )
 
 // Pair is one target×backend combination under test.
@@ -78,11 +83,16 @@ func Corpus() (importPaths []string, files []string) {
 // Emit compiles the corpus and runs the pair over it, with no assertions:
 // the input to a language-side harness, and to Run.
 func Emit(ctx context.Context, p Pair) (*gen.Output, error) {
+	out, _, _, err := emit(ctx, p)
+	return out, err
+}
+
+func emit(ctx context.Context, p Pair) (*gen.Output, *schema.Schema, *protoregistry.Files, error) {
 	paths, files := Corpus()
 	if len(p.ImportPaths) > 0 {
 		paths = p.ImportPaths
 	} else if _, err := os.Stat(paths[0]); err != nil {
-		return nil, fmt.Errorf(
+		return nil, nil, nil, fmt.Errorf(
 			"conformance: the shared corpus is not at %s: %w\n"+
 				"\tit resolves relative to calque's source and travels in the module cache;\n"+
 				"\ta vendored or -trimpath build does not carry it -- set Pair.ImportPaths\n"+
@@ -94,17 +104,18 @@ func Emit(ctx context.Context, p Pair) (*gen.Output, error) {
 
 	req, err := calquetest.CompileRequest(ctx, paths, p.Param, files...)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	s, reg, err := ormcompat.ParseFiles(req)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	cfg, err := gen.ParseConfig([]byte(p.Config), "calque.yaml")
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
-	return gen.Run(s, cfg, p.Registry, gen.WithDescriptors(req, reg))
+	out, err := gen.Run(s, cfg, p.Registry, gen.WithDescriptors(req, reg))
+	return out, s, reg, err
 }
 
 // Run applies every generate-time conformance check to the pair.
@@ -116,20 +127,111 @@ func Emit(ctx context.Context, p Pair) (*gen.Output, error) {
 func Run(t *testing.T, p Pair) {
 	t.Helper()
 
-	out, err := Emit(t.Context(), p)
+	out, s, reg, err := emit(t.Context(), p)
 	if err != nil {
 		t.Fatalf("%s does not generate the corpus: %v", p.Name, err)
 	}
 
 	t.Run("coverage", func(t *testing.T) { checkCoverage(t, p, out) })
-	t.Run("operations", func(t *testing.T) {
-		// Item 2 is the one open conformance item: which operations exist is a
-		// property of the schema, and no layer derives them yet. The check is
-		// defined -- every declared op appears in the pair's emitted surface --
-		// and it goes green with the operations layer, not before.
-		t.Skip("conformance item 2 is open: the operations layer does not exist yet; " +
-			"the TypeScript target still emits get only from rpc: {crud: true}")
-	})
+	t.Run("operations", func(t *testing.T) { checkOperations(t, p, s, reg, out) })
+}
+
+// checkOperations is item 2: a declared operation is generated or refused,
+// never silently half. For every entity, every op the schema declares whose
+// contract carries the vocabulary-shaped request must appear in the pair's
+// emitted surface -- which is exactly the gap the predecessor hid behind
+// `implements Partial<...>`, where four declared operations generated one and
+// no compiler said so.
+//
+// An op whose contract takes a hand shape -- apptest's Add takes the entity
+// itself -- is not this check's business: the target warns and the
+// hand-written client keeps serving it. The service target is the one that
+// emits contracts rather than reading them, so for it every declared op must
+// simply be in the output.
+func checkOperations(t *testing.T, p Pair, s *schema.Schema, reg *protoregistry.Files, out *gen.Output) {
+	t.Helper()
+
+	target, _, _ := strings.Cut(p.Name, "+")
+	for _, e := range s.Sources() {
+		for _, op := range e.Rpc().Ops() {
+			if target != "service" && !vocabularyShaped(reg, e, op) {
+				continue
+			}
+			if !opEmitted(target, e, op, out) {
+				t.Errorf("%s declares %s and %s does not emit it", e.FullName(), op, p.Name)
+			}
+		}
+	}
+}
+
+// opContract is the method name and vocabulary request shape one op implies.
+func opContract(e *schema.Entity, op schema.Op) (method, input string) {
+	switch op {
+	case schema.OpAdd:
+		return "Add", e.Name() + "AddRequest"
+	case schema.OpGet:
+		return "Get", e.Name() + "GetRequest"
+	case schema.OpPatch:
+		return "Patch", e.Name() + "PatchRequest"
+	case schema.OpErase:
+		return "Erase", e.Name() + "Ref"
+	}
+	return "", ""
+}
+
+// vocabularyShaped says whether the corpus contract carries op in the shape
+// the vocabulary implies, which is what a target can emit against.
+func vocabularyShaped(reg *protoregistry.Files, e *schema.Entity, op schema.Op) bool {
+	if reg == nil {
+		return false
+	}
+	d, err := reg.FindDescriptorByName(protoreflect.FullName(e.FullName() + "Service"))
+	if err != nil {
+		return false
+	}
+	svc, ok := d.(protoreflect.ServiceDescriptor)
+	if !ok {
+		return false
+	}
+	method, input := opContract(e, op)
+	m := svc.Methods().ByName(protoreflect.Name(method))
+	return m != nil && string(m.Input().Name()) == input
+}
+
+// opEmitted looks for the op in the pair's output, by each target's own
+// surface: a method on the ts table, a server method in Go, an rpc in the
+// emitted contract.
+func opEmitted(target string, e *schema.Entity, op schema.Op, out *gen.Output) bool {
+	method, input := opContract(e, op)
+	switch target {
+	case "ts":
+		file := strings.ReplaceAll(e.Package(), ".", "/") + "/" + strings.ToLower(e.Name()) + ".db.g.ts"
+		body, ok := out.Body(file)
+		if !ok {
+			return false
+		}
+		marker := "\tasync " + strings.ToLower(method) + "("
+		if op == schema.OpGet {
+			marker = "\tget("
+		}
+		return strings.Contains(string(body), marker)
+	case "go":
+		marker := fmt.Sprintf("func (s %sServiceServer) %s(", e.Name(), method)
+		return anyBody(out, marker)
+	case "service":
+		return anyBody(out, "rpc "+method+"("+input+")")
+	}
+	return false
+}
+
+func anyBody(out *gen.Output, marker string) bool {
+	for _, name := range out.Names() {
+		body, _ := out.Body(name)
+		if strings.Contains(string(body), marker) {
+			return true
+		}
+	}
+	return false
 }
 
 // checkCoverage is item 1: the same schema must produce the same entities.

@@ -166,7 +166,7 @@ func (t *Target) Emit(g *gen.Generator) ([]gen.File, error) {
 		}
 
 		for _, e := range p.entities {
-			body, err := t.emitEntity(backend, e, runtime)
+			body, err := t.emitEntity(g, backend, e, runtime)
 			if err != nil {
 				return nil, err
 			}

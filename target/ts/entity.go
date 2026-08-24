@@ -17,7 +17,7 @@ import (
 // target cannot quietly emit fewer of them than the contract declares --
 // which is exactly what its predecessor did, and what conformance item 2 is
 // about.
-func (t *Target) emitEntity(b StoreBackend, e *entity, runtime string) ([]byte, error) {
+func (t *Target) emitEntity(g *gen.Generator, b StoreBackend, e *entity, runtime string) ([]byte, error) {
 	def := e.def
 	name := def.Name()
 	desc := name + "Schema"
@@ -26,6 +26,7 @@ func (t *Target) emitEntity(b StoreBackend, e *entity, runtime string) ([]byte, 
 	if err != nil {
 		return nil, fmt.Errorf("ts: %s: %w", def.FullName(), err)
 	}
+	w := writePlans(g, e, set)
 
 	stores, err := b.SchemaExpr(def)
 	if err != nil {
@@ -36,17 +37,22 @@ func (t *Target) emitEntity(b StoreBackend, e *entity, runtime string) ([]byte, 
 	f.P(t.opts.Header)
 	f.P()
 
-	// The first four imports end in a semicolon and the last three do not. That
-	// is what the predecessor emits, and the diff is byte-for-byte.
+	// The first import group ends each line in a semicolon and the second does
+	// not. That is what the predecessor emits, and the diff is byte-for-byte;
+	// the wkt line is calque's own, for the tables whose writes stamp a clock
+	// or answer Empty.
 	f.P(`import { create, type MessageInitShape } from "@bufbuild/protobuf";`)
+	if wkt := wktImports(set, w); wkt != "" {
+		f.P(`import { `, wkt, ` } from "@bufbuild/protobuf/wkt";`)
+	}
 	f.P(`import { Code } from "@connectrpc/connect";`)
 	f.P(`import type { DbOf, EntityOf, Key, ValueOf } from "`, runtime, `";`)
 	f.P(`import { TableBase, uuid } from "`, runtime, `";`)
 	f.P()
 	f.P(`import type { `, name, `ServiceClient } from "./client.g`, t.opts.ImportExtension, `"`)
 	f.P(`import { type `, name, `, `, desc, ` } from "./`, e.module(), t.opts.ImportExtension, `"`)
-	if len(readPlans(set)) > 0 {
-		f.P(`import type { `, name, `GetRequestSchema } from "./`, e.serviceModule(), t.opts.ImportExtension, `"`)
+	if svc := svcImports(name, set, w); svc != "" {
+		f.P(`import type { `, svc, ` } from "./`, e.serviceModule(), t.opts.ImportExtension, `"`)
 	}
 	f.P()
 
@@ -76,8 +82,68 @@ func (t *Target) emitEntity(b StoreBackend, e *entity, runtime string) ([]byte, 
 		return nil, err
 	}
 
+	if w.patch || w.erase {
+		f.P()
+		if err := t.emitBy(f, b, e, name, set); err != nil {
+			return nil, err
+		}
+	}
+	if w.add {
+		f.P()
+		if err := t.emitAdd(f, e, name, set); err != nil {
+			return nil, err
+		}
+	}
+	if w.patch {
+		f.P()
+		if err := t.emitPatch(f, e, name, set); err != nil {
+			return nil, err
+		}
+	}
+	if w.erase {
+		f.P()
+		if err := t.emitErase(f, e, name, set); err != nil {
+			return nil, err
+		}
+	}
+
 	f.P(`}`)
 	return f.Bytes(), nil
+}
+
+// wktImports is the well-known-type symbols the emitted writes need: the
+// clock stamp for a version or an erasure, Empty for what erase answers.
+func wktImports(set query.Set, w writable) string {
+	var out string
+	if w.erase {
+		out = "type Empty, EmptySchema"
+	}
+	if stampsClock(set, w) {
+		if out != "" {
+			out += ", "
+		}
+		out += "timestampFromDate"
+	}
+	return out
+}
+
+// svcImports is the request schemas the emitted methods read, in the order
+// the contract file declares nothing about and this target keeps stable.
+func svcImports(name string, set query.Set, w writable) string {
+	var out []string
+	if w.add {
+		out = append(out, name+"AddRequestSchema")
+	}
+	if len(readPlans(set)) > 0 {
+		out = append(out, name+"GetRequestSchema")
+	}
+	if w.patch {
+		out = append(out, name+"PatchRequestSchema")
+	}
+	if w.patch || w.erase {
+		out = append(out, name+"RefSchema")
+	}
+	return strings.Join(out, ", ")
 }
 
 // readPlans is the set's OpGet plans, primary lookup first.

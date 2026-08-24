@@ -100,6 +100,23 @@ case labels are read out of the `<Entity>Ref` message's oneof by field number,
 not computed — computing them is how a generator ends up querying a spelling
 nothing declared.
 
+`add`, `patch` and `erase` are emitted beside it, each rendered from its plan
+in [`query`](../../query) — which is conformance item 2 closing: the
+operations a table has are the operations the schema declared. `patch` holds
+the version guard inside `_update`'s transaction (absent version
+`InvalidArgument`, `<field>_force` drops it, mismatch `FailedPrecondition`
+with nothing written); `erase` stamps or removes by what the schema says and
+answers `Empty`; `add` mints a v4 key when the caller sent none, the same
+choice the Go target makes. Their style is calque's own — async methods that
+throw — because the predecessor never emitted them to reproduce.
+
+Two shapes stay with hand-written code, each with a warning at generate time:
+an op whose contract takes a hand shape (the apptest fixture's `Add` takes the
+entity itself) is left to the hand-written client already serving it, and an
+edge in a write resolves only through its target's primary-key ref — naming a
+row by anything else inside a write would be a lookup wearing an assignment's
+clothes.
+
 ## The Dexie schema string
 
 Dexie describes a table with a mini-DSL, and this is the only place in calque
@@ -245,16 +262,15 @@ Emitting what is wanted removes the post-pass.
 
 ## Known gaps
 
-- **Only `get` is emitted**, even from `rpc: {crud: true}`. `add`, `patch` and
-  `erase` are not. The class says `implements Partial<UserServiceClient>`, which
-  is a way of saying "some methods are missing" that no compiler complains
-  about.
-  (conformance item 2, open)
-- **There are no tests for the generated TypeScript.** The runtime packages have
-  them — `TableBase` is exercised against a real IndexedDB through
-  `fake-indexeddb` — but nothing runs a *generated* table. What the generator
-  emits is verified by byte-comparison against a generator that also had no
-  tests.
+- **Reads do not exclude erased rows.** `query.Plan.LiveOnly` is carried in
+  the IR and this target does not consume it yet: a softly-erased row still
+  answers a `get`, which is what the predecessor did. Consuming it is a
+  behaviour change with its own diff.
+- **There are no tests for the generated TypeScript.** The runtime packages
+  have them — `TableBase` is exercised against a real IndexedDB through
+  `fake-indexeddb`, and the write path against the memory store — but nothing
+  runs a *generated* table yet; that harness is the conformance suite's
+  runtime half, and it is on the roadmap by name.
 - **`_dehydrate` writes an edge with no presence guard**, so an absent optional
   edge throws while dehydrating. Not gated on `compat`; it happens either way
   (conformance item 6, open).
