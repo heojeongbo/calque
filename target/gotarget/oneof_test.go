@@ -59,7 +59,7 @@ func TestRefOneofNameIsEmitted(t *testing.T) {
 // an error naming the count.
 func TestRefWithTwoOneofsIsRefused(t *testing.T) {
 	req, err := calquetest.CompileRequest(t.Context(),
-		[]string{"../../testdata/proto/refoneof", "../../testdata/proto/valid", "../../testdata/proto/_upstream"},
+		[]string{"../../testdata/proto/refoneof", "../../testdata/proto/valid", "../../proto/orm"},
 		param, "apptest.proto", "two_svc.proto")
 	require.NoError(t, err)
 
@@ -81,7 +81,7 @@ func TestRefWithTwoOneofsIsRefused(t *testing.T) {
 func goEmit(t *testing.T, svc string, roots ...string) *gen.Output {
 	t.Helper()
 
-	paths := append(append([]string{}, roots...), "../../testdata/proto/_upstream")
+	paths := append(append([]string{}, roots...), "../../proto/orm")
 	req, err := calquetest.CompileRequest(t.Context(), paths, param, "apptest.proto", svc)
 	require.NoError(t, err)
 

@@ -28,9 +28,10 @@ func generateWith(t *testing.T, cfgDoc string, r *gen.Registry) *gen.Output {
 	// item 4 is about. What the emitters make of those shapes belongs in the
 	// committed goldens, not only in the environment-gated reference run.
 	req, err := calquetest.CompileRequest(t.Context(),
-		[]string{"../../testdata/proto/valid", "../../testdata/proto/_upstream"}, "",
+		[]string{"../../testdata/proto/valid", "../../proto/orm"}, "",
 		"apptest.proto", "apptest_svc.proto",
 		"erased.proto", "erased_svc.proto",
+		"listable.proto", "listable_svc.proto",
 		"naming.proto", "naming_svc.proto")
 	require.NoError(t, err)
 
@@ -91,7 +92,7 @@ ts:
 // decided.
 func TestTablesNeedAService(t *testing.T) {
 	req, err := calquetest.CompileRequest(t.Context(),
-		[]string{"../../testdata/proto/valid", "../../testdata/proto/_upstream"}, "",
+		[]string{"../../testdata/proto/valid", "../../proto/orm"}, "",
 		"apptest.proto") // no _svc
 	require.NoError(t, err)
 

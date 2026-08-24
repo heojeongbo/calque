@@ -81,6 +81,9 @@ func Build(entities []*Entity) (*Schema, error) {
 		resolveEdges(s, e, &diags)
 	}
 	for _, e := range entities {
+		resolveList(e, &diags)
+	}
+	for _, e := range entities {
 		resolveBackReferences(e, &diags)
 	}
 

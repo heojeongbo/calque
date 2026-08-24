@@ -47,7 +47,7 @@ whatever the entities inside are called.
 | `<pkg>/ent/<protofile>.g.go` | `func (e *X) Proto() *pb.X` |
 | `<pkg>/query.g.go` | `Ref`, `Pick`, `Picks`, `WithSelect`, and the `XByY` constructors |
 | `<pkg>/store.g.go` | one `Server` and one `Client` over every service |
-| `<pkg>/server/bare/<protofile>.g.go` | the server: `Add`, `Get`, `Patch`, `Erase`, and the helpers they need |
+| `<pkg>/server/bare/<protofile>.g.go` | the server: `Add`, `Get`, `Patch`, `Erase`, `List` for an entity that declares it, and the helpers they need |
 | `<pkg>/server/bare/store.g.go` | a `Server` that constructs all of them from one `*ent.Client` |
 
 The conversion helpers have to live in the ent package, because they are methods

@@ -21,11 +21,11 @@ const defaultConfig = "version: 1\ntargets:\n  - target: service\n"
 func generate(t *testing.T, cfgDoc string, files ...string) *gen.Output {
 	t.Helper()
 	if len(files) == 0 {
-		files = []string{"apptest.proto", "naming.proto", "erased.proto"}
+		files = []string{"apptest.proto", "naming.proto", "erased.proto", "listable.proto"}
 	}
 
 	req, err := calquetest.CompileRequest(t.Context(),
-		[]string{"../../testdata/proto/valid", "../../testdata/proto/_upstream"}, "",
+		[]string{"../../testdata/proto/valid", "../../proto/orm"}, "",
 		files...)
 	require.NoError(t, err)
 

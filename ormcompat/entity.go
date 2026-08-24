@@ -67,6 +67,7 @@ func parseEntity(md protoreflect.MessageDescriptor, generate bool, diags *schema
 		Edges:    edges,
 		Indexes:  parseIndexes(opts, at),
 		Rpc:      parseRpc(opts.GetRpc()),
+		List:     parseList(opts.GetRpc()),
 		Source:   md,
 	})
 	if keyPtr != nil {
@@ -177,7 +178,23 @@ func parseRpc(o *ormopt.RpcOptions) schema.RpcSet {
 	set[schema.OpGet] = enabled(crud, o.HasGet(), o.GetGet().GetDisabled())
 	set[schema.OpPatch] = enabled(crud, o.HasPatch(), o.GetPatch().GetDisabled())
 	set[schema.OpErase] = enabled(crud, o.HasErase(), o.GetErase().GetDisabled())
+	// crud is deliberately not passed: list is declared, never implied. A word
+	// that appeared on every crud entity the day it existed would be a wire
+	// change nobody reviewed.
+	set[schema.OpList] = enabled(false, o.HasList(), o.GetList().GetDisabled())
 	return set
+}
+
+// parseList reads the list declaration's filters. Build resolves them.
+func parseList(o *ormopt.RpcOptions) schema.ListSpec {
+	var spec schema.ListSpec
+	for _, ref := range o.GetList().GetFilters() {
+		spec.Filters = append(spec.Filters, schema.Ref{
+			Name:   schema.ProtoName(ref.GetName()),
+			Number: ref.GetNumber(),
+		})
+	}
+	return spec
 }
 
 // enabled decides one operation: crud turns everything on, naming an operation

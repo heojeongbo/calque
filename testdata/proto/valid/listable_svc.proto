@@ -1,0 +1,115 @@
+edition = "2023";
+
+// A service contract for listabletest, hand-written like apptest's.
+//
+// It exists so the golden corpora exercise the list surface end to end: the
+// Go target emits List from it, and the TypeScript target reads it for the
+// CRUD it does emit. The shapes follow what the service target generates for
+// listable.proto; the file stays hand-maintained for the same reason
+// apptest_svc.proto does.
+package listabletest;
+
+import "google/protobuf/empty.proto";
+import "listable.proto";
+
+option go_package = "example.com/listabletest/oas";
+
+service ShelfService {
+  // Add creates a new Shelf
+  rpc Add(ShelfAddRequest) returns (Shelf);
+  // Get retrieves a Shelf
+  rpc Get(ShelfGetRequest) returns (Shelf);
+  // Patch updates an existing Shelf
+  rpc Patch(ShelfPatchRequest) returns (Shelf);
+  // Erase deletes a Shelf
+  rpc Erase(ShelfRef) returns (google.protobuf.Empty);
+}
+
+message ShelfAddRequest {
+  bytes id = 1;
+  string alias = 4;
+}
+
+message ShelfRef {
+  oneof key {
+    bytes id = 1;
+    string alias = 4;
+  }
+}
+
+message ShelfSelect {
+  bool all = 1;
+  bool alias = 4;
+}
+
+message ShelfGetRequest {
+  ShelfRef ref = 1;
+  ShelfSelect select = 2;
+}
+
+message ShelfPatchRequest {
+  ShelfRef ref = 1;
+  string alias = 7;
+}
+
+service BookService {
+  // Add creates a new Book
+  rpc Add(BookAddRequest) returns (Book);
+  // Get retrieves a Book
+  rpc Get(BookGetRequest) returns (Book);
+  // Patch updates an existing Book
+  rpc Patch(BookPatchRequest) returns (Book);
+  // Erase deletes a Book
+  rpc Erase(BookRef) returns (google.protobuf.Empty);
+  // List reads the Books the filters match
+  rpc List(BookListRequest) returns (BookListResponse);
+}
+
+message BookAddRequest {
+  bytes id = 1;
+  ShelfRef shelf = 2;
+  string title = 4;
+}
+
+message BookRef {
+  oneof key {
+    bytes id = 1;
+  }
+}
+
+message BookSelect {
+  bool all = 1;
+  ShelfSelect shelf = 2;
+  bool title = 4;
+}
+
+message BookGetRequest {
+  BookRef ref = 1;
+  BookSelect select = 2;
+}
+
+message BookPatchRequest {
+  BookRef ref = 1;
+  ShelfRef shelf = 3;
+  string title = 7;
+}
+
+message BookFilter {
+  oneof kind {
+    BookRef ref = 1;
+    ShelfRef shelf = 2;
+  }
+}
+
+message BookListRequest {
+  repeated BookFilter filters = 1;
+  BookSelect select = 2;
+  reserved 3, 4;
+  uint64 limit = 5 [
+    features.field_presence = IMPLICIT
+  ];
+}
+
+message BookListResponse {
+  repeated Book items = 1;
+}

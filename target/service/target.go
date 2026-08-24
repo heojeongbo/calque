@@ -6,18 +6,21 @@
 // it describes what may be asked for rather than where anything is kept, so it
 // declares gen.Storeless and is paired with no backend.
 //
-// The contract per entity is six messages and a service:
+// The contract per entity is a service and its messages:
 //
-//	service <E>Service { Add Get Patch Erase }
+//	service <E>Service { Add Get Patch Erase List }
 //	<E>AddRequest  <E>RefBy<Index>  <E>Ref  <E>Select  <E>GetRequest  <E>PatchRequest
+//	<E>Filter  <E>ListRequest  <E>ListResponse
 //
-// and nothing else. List, Watch and Scrape are not in the annotation vocabulary --
-// orm.RpcOptions knows `crud` and the four operations above -- so a contract that
-// has them was extended by hand, and this target must leave room for that rather
-// than own the whole file. See docs/targets/service.md.
+// List is emitted only for an entity whose schema declares `list` -- calque's
+// own vocabulary word, never implied by `crud`. Watch and Scrape are still
+// outside the vocabulary, so a contract that has them was extended by hand,
+// and this target must leave room for that rather than own the whole file.
+// See docs/targets/service.md.
 package service
 
 import (
+	"fmt"
 	"path"
 	"strings"
 
@@ -25,6 +28,7 @@ import (
 
 	"github.com/heojeongbo/calque/gen"
 	"github.com/heojeongbo/calque/internal/prow"
+	"github.com/heojeongbo/calque/query"
 	"github.com/heojeongbo/calque/schema"
 )
 
@@ -240,7 +244,7 @@ func (t *Target) emitEntity(f *prow.File, e *entity, imports *imports, outName f
 		return ""
 	}
 
-	needsRef := rpc.Has(schema.OpGet) || rpc.Has(schema.OpPatch) || rpc.Has(schema.OpErase)
+	needsRef := rpc.Has(schema.OpGet) || rpc.Has(schema.OpPatch) || rpc.Has(schema.OpErase) || rpc.Has(schema.OpList)
 
 	if rpc.Has(schema.OpErase) {
 		imports.add("google/protobuf/empty.proto")
@@ -279,7 +283,8 @@ func (t *Target) emitEntity(f *prow.File, e *entity, imports *imports, outName f
 		}
 	}
 
-	if rpc.Has(schema.OpGet) {
+	// Select is what a read fills in, and a listing reads too.
+	if rpc.Has(schema.OpGet) || rpc.Has(schema.OpList) {
 		f.P()
 		for _, p := range e.def.Props() {
 			if edge, ok := p.(*schema.Edge); ok {
@@ -287,6 +292,8 @@ func (t *Target) emitEntity(f *prow.File, e *entity, imports *imports, outName f
 			}
 		}
 		t.emitSelect(f, e)
+	}
+	if rpc.Has(schema.OpGet) {
 		f.P()
 		t.emitGet(f, e)
 	}
@@ -302,6 +309,28 @@ func (t *Target) emitEntity(f *prow.File, e *entity, imports *imports, outName f
 		if err := t.emitPatch(f, e); err != nil {
 			return err
 		}
+	}
+
+	if rpc.Has(schema.OpList) {
+		set, err := query.Derive(e.def)
+		if err != nil {
+			return err
+		}
+		plan, ok := set.Plan("list")
+		if !ok {
+			return fmt.Errorf("%s declares list and derives no plan for it (this is a calque bug)", e.def.FullName())
+		}
+		for _, fl := range plan.Filters {
+			if fl.Kind == query.FilterEdge {
+				imports.add(out(fl.Edge.Target()))
+			}
+		}
+		f.P()
+		t.emitFilter(f, e, plan)
+		f.P()
+		t.emitListRequest(f, e, plan)
+		f.P()
+		t.emitListResponse(f, e)
 	}
 	return nil
 }

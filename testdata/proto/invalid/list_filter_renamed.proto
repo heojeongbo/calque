@@ -1,0 +1,23 @@
+edition = "2023";
+
+package invalid;
+
+import "orm.proto";
+
+option features.field_presence = IMPLICIT;
+
+message U {
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID key: true default: ""}];
+  option (orm.message) = {rpc: {crud: true}};
+}
+
+message T {
+  bytes id = 1 [(orm.field) = {type: TYPE_UUID key: true default: ""}];
+  U owner = 2 [(orm.edge) = {}];
+  option (orm.message) = {
+    rpc: {
+      crud: true
+      list: {filters: [{name: "owner", number: 7}]}
+    }
+  };
+}

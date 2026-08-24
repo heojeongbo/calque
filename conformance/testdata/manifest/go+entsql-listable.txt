@@ -1,0 +1,6 @@
+listabletest/oas/ent/listable.g.go
+listabletest/oas/query.g.go
+listabletest/oas/schema/listable.go
+listabletest/oas/server/bare/listable.g.go
+listabletest/oas/server/bare/store.g.go
+listabletest/oas/store.g.go

@@ -15,7 +15,7 @@ import (
 var importPaths = []string{
 	"../testdata/proto/valid",
 	"../testdata/proto/invalid",
-	"../testdata/proto/_upstream",
+	"../proto/orm",
 }
 
 func parse(t *testing.T, files ...string) (*schema.Schema, error) {

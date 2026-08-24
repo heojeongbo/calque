@@ -20,7 +20,7 @@ func fixtureSchema(t *testing.T) *schema.Schema {
 	t.Helper()
 
 	req, err := calquetest.CompileRequest(t.Context(),
-		[]string{"../testdata/proto/valid", "../testdata/proto/_upstream"},
+		[]string{"../testdata/proto/valid", "../proto/orm"},
 		"", "apptest.proto")
 	require.NoError(t, err)
 

@@ -225,6 +225,11 @@ func (e *emitter) emitBareEntity(gf *protogen.GeneratedFile, b *bare) error {
 	if m, ok := b.methods[schema.OpErase]; ok {
 		e.emitErase(gf, b, m)
 	}
+	if m, ok := b.methods[schema.OpList]; ok {
+		if err := e.emitList(gf, b, m); err != nil {
+			return err
+		}
+	}
 
 	return e.emitPick(gf, b)
 }

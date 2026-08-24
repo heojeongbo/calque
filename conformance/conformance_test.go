@@ -44,13 +44,25 @@ func pairs() []conformance.Pair {
 			Files: []string{"apptest.proto", "apptest_svc.proto"},
 		},
 		{
+			// A second Go pair rather than a wider first one: the target
+			// refuses entities split across Go packages, and listable is the
+			// pair where every operation -- list included -- has a
+			// vocabulary-shaped contract to be checked against, which apptest
+			// deliberately does not.
+			Name:     "go+entsql-listable",
+			Config:   "version: 1\ntargets:\n  - {target: go, backend: entsql}\n",
+			Registry: gen.NewRegistry().Target(gotarget.New()).Backend(entsql.New()),
+			Param:    "module=example.com,default_api_level=API_OPAQUE",
+			Files:    []string{"listable.proto", "listable_svc.proto"},
+		},
+		{
 			Name:     "service",
 			Config:   "version: 1\ntargets:\n  - target: service\n",
 			Registry: gen.NewRegistry().Target(service.New()),
 			// The entity protos only: compiling the hand-written contracts too
 			// would put two declarations of every request message in one
 			// package.
-			Files: []string{"apptest.proto", "erased.proto", "naming.proto"},
+			Files: []string{"apptest.proto", "erased.proto", "listable.proto", "naming.proto"},
 		},
 	}
 }

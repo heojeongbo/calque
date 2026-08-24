@@ -6,6 +6,10 @@ erasedtest/client.g.ts
 erasedtest/credential.db.g.ts
 erasedtest/db.g.ts
 erasedtest/holder.db.g.ts
+listabletest/book.db.g.ts
+listabletest/client.g.ts
+listabletest/db.g.ts
+listabletest/shelf.db.g.ts
 namingtest/client.g.ts
 namingtest/db.g.ts
 namingtest/device.db.g.ts

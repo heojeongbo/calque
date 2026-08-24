@@ -21,7 +21,7 @@ func TestParseProtogenAgreesWithParse(t *testing.T) {
 	// go_package is on every file in this corpus, which is what lets protogen
 	// build at all. Parse does not need it; ParseProtogen's caller does.
 	req, err := calquetest.CompileRequest(t.Context(),
-		[]string{"../testdata/proto/valid", "../testdata/proto/_upstream"},
+		[]string{"../testdata/proto/valid", "../proto/orm"},
 		"module=example.com",
 		"apptest.proto", "apptest_svc.proto")
 	require.NoError(t, err)
@@ -52,7 +52,7 @@ func TestParseProtogenAgreesWithParse(t *testing.T) {
 // Parse rejects has to be rejected here too, with the same message.
 func TestParseProtogenReportsTheSameRefusals(t *testing.T) {
 	req, err := calquetest.CompileRequest(t.Context(),
-		[]string{"../testdata/proto/invalid", "../testdata/proto/_upstream"},
+		[]string{"../testdata/proto/invalid", "../proto/orm"},
 		// The invalid corpus carries no go_package -- it is there to be refused
 		// by the annotation reader, which does not need one. protogen does, so
 		// the path is supplied here rather than written into the fixture, where

@@ -70,7 +70,7 @@ func TestRefWithTwoOneofsWarns(t *testing.T) {
 	var warnings bytes.Buffer
 
 	req, err := calquetest.CompileRequest(t.Context(),
-		[]string{"../../testdata/proto/refoneof", "../../testdata/proto/valid", "../../testdata/proto/_upstream"},
+		[]string{"../../testdata/proto/refoneof", "../../testdata/proto/valid", "../../proto/orm"},
 		"", "apptest.proto", "two_svc.proto")
 	require.NoError(t, err)
 
@@ -95,7 +95,7 @@ func TestRefWithTwoOneofsWarns(t *testing.T) {
 func emitWith(t *testing.T, svc string, roots ...string) map[string][]byte {
 	t.Helper()
 
-	paths := append(append([]string{}, roots...), "../../testdata/proto/_upstream")
+	paths := append(append([]string{}, roots...), "../../proto/orm")
 	req, err := calquetest.CompileRequest(t.Context(), paths, "", "apptest.proto", svc)
 	require.NoError(t, err)
 

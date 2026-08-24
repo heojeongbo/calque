@@ -154,10 +154,29 @@ option (orm.message) = {
 | `disabled` | no operations |
 | `crud` | all four: add, get, patch, erase |
 | `add` / `get` / `patch` / `erase` | one each, itself carrying `disabled` |
+| `list` | the fifth, declared and never implied — see below |
 
 An operation is on when it is not disabled and either `crud` is set or that
 operation was named. So `crud: true` plus `patch: {disabled: true}` is three
 operations, and `get: {}` alone is one.
+
+`list` is calque's addition to the vocabulary — upstream stops at erase — and
+`crud` does not enable it: which entities are listable is an API decision a
+schema states one entity at a time. Its `filters` name the edges a listing may
+narrow by, each a [`Ref`](#ref--naming-by-name-and-number) so a rename is
+loud; a field there is refused, because narrowing by a scalar needs words —
+equality, a set, an interval — this vocabulary does not have yet:
+
+```proto
+rpc: {
+  crud: true
+  list: {filters: [{name: "tenant", number: 2}]}
+}
+```
+
+A schema that says `list` imports calque's published superset of the
+vocabulary ([`proto/orm`](../proto/orm)) instead of upstream's; the two agree
+on every number upstream has, and a drift test holds it that way.
 
 ### `indexes`
 

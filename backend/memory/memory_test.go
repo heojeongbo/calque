@@ -16,7 +16,7 @@ import (
 func parse(t *testing.T, file string) *schema.Schema {
 	t.Helper()
 	req, err := calquetest.CompileRequest(t.Context(),
-		[]string{"../../testdata/proto/valid", "../../testdata/proto/_upstream"}, "", file)
+		[]string{"../../testdata/proto/valid", "../../proto/orm"}, "", file)
 	require.NoError(t, err)
 	s, err := ormcompat.Parse(req)
 	require.NoError(t, err)

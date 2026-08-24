@@ -21,7 +21,9 @@ One file per **source file**, named after it: `pose_preset.proto` produces
 carrying both, which is why the convention is one entity per file
 ([conventions](../conventions.md#file-layout)).
 
-Per entity, a service and six messages, in this order:
+Per entity, a service and its messages, in this order — the `List` line and
+the three messages after `PatchRequest` only for an entity whose schema
+declares [`list`](../annotations.md#rpc):
 
 ```proto
 service <E>Service {
@@ -33,6 +35,8 @@ service <E>Service {
 	rpc Patch(<E>PatchRequest) returns (<E>);
 	// Erase deletes a <E>
 	rpc Erase(<E>Ref) returns (google.protobuf.Empty);
+	// List reads the <E>s the filters match
+	rpc List(<E>ListRequest) returns (<E>ListResponse);
 }
 
 message <E>AddRequest    { … }
@@ -41,21 +45,32 @@ message <E>Ref           { oneof key { … } }
 message <E>Select        { … }
 message <E>GetRequest    { <E>Ref ref = 1; <E>Select select = 2; }
 message <E>PatchRequest  { … }
+message <E>Filter        { oneof kind { <E>Ref ref = …; <T>Ref <edge> = …; } }
+message <E>ListRequest   { repeated <E>Filter filters = 1; <E>Select select = 2; uint64 limit = 5; }
+message <E>ListResponse  { repeated <E> items = 1; }
 ```
+
+The list surface is numbered by the schema's own numbers: a filter arm takes
+the edge's field number, `ref` takes the key's, and the request reserves 3 for
+paging and 4 for ordering — the slots the vocabulary itself reserves. That
+rule reproduces the wire shapes the measured deployment's hand-written
+contracts already have, so replacing one is wire-compatible; `limit` is the
+one additive field.
 
 The wrappers precede the `Ref` that names them, which is the order the generator
 this replaces completed them in.
 
 ### And what it does **not** emit
 
-`<E>Filter`, `<E>ListRequest`, `<E>ListResponse`, `<E>WatchRequest`,
-`<E>WatchResponse`, `<E>WatchItem`, `<E>Event`, `<E>ScrapeRequest`,
-`<E>ScrapeResponse`.
+`<E>WatchRequest`, `<E>WatchResponse`, `<E>WatchItem`, `<E>Event`,
+`<E>ScrapeRequest`, `<E>ScrapeResponse`.
 
-None of them are in the annotation vocabulary: `orm.RpcOptions` knows `crud` and
-`add`/`get`/`patch`/`erase`, and nothing else. A contract that carries a `List` or
-a `Watch` got it **by hand**, and this target has to leave room for that rather
-than own the file — see [Two passes](#two-passes-and-hand-written-extensions).
+Watch and Scrape are not in the annotation vocabulary. A contract that carries
+one got it **by hand**, and this target has to leave room for that rather than
+own the file — see [Two passes](#two-passes-and-hand-written-extensions). List
+crossed over: an entity whose schema declares `list` gets its listing
+generated, and a hand-written List elsewhere in the file keeps working the way
+it always has.
 
 ## Which declarations exist
 
@@ -64,10 +79,13 @@ than own the file — see [Two passes](#two-passes-and-hand-written-extensions).
 | `service <E>Service` | always, even with no operations — the TypeScript target reads it to decide there is a table |
 | `<E>AddRequest` | `add` |
 | `<E>Ref`, `<E>RefBy<Index>` | any of `get`, `patch`, `erase` |
-| `<E>Select`, `<E>GetRequest` | `get` |
+| `<E>Select` | `get` or `list` |
+| `<E>GetRequest` | `get` |
 | `<E>PatchRequest` | `patch` |
+| `<E>Filter`, `<E>ListRequest`, `<E>ListResponse` | `list` |
 
-`rpc: {crud: true}` turns on all four; `rpc: {get: {}}` turns on one.
+`rpc: {crud: true}` turns on all four; `rpc: {get: {}}` turns on one. `list`
+is never implied — see [annotations](../annotations.md#rpc).
 
 ## Which props appear, and where
 

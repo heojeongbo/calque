@@ -41,6 +41,9 @@ func Derive(e *schema.Entity) (Set, error) {
 	if rpc.Has(schema.OpErase) {
 		set.Plans = append(set.Plans, erasePlan(e))
 	}
+	if rpc.Has(schema.OpList) {
+		set.Plans = append(set.Plans, listPlan(e))
+	}
 	return set, nil
 }
 
@@ -238,6 +241,23 @@ func erasePlan(e *schema.Entity) *Plan {
 		p.Op = OpErase
 		p.LiveOnly = true
 		p.Set = []Assign{{Prop: erased, Now: true}}
+	}
+	return p
+}
+
+// listPlan reads many rows: a ref arm that narrows to any candidate key,
+// one arm per declared edge filter, and a row cap.
+func listPlan(e *schema.Entity) *Plan {
+	p := &Plan{
+		ID:       "list",
+		Op:       OpList,
+		Entity:   e,
+		LiveOnly: e.ErasesSoftly(),
+		Limit:    true,
+	}
+	p.Filters = append(p.Filters, Filter{Kind: FilterRef, Number: e.Key().Number()})
+	for _, edge := range e.ListFilters() {
+		p.Filters = append(p.Filters, Filter{Kind: FilterEdge, Edge: edge, Number: edge.Number()})
 	}
 	return p
 }

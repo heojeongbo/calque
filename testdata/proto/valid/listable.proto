@@ -1,0 +1,45 @@
+edition = "2023";
+
+// Package listabletest is the list vocabulary's fixture: an entity that
+// declares `list` with an edge filter, and the plain entity the edge points
+// at. Nothing else here is novel on purpose -- what this file exercises is
+// the one word the other fixtures predate.
+package listabletest;
+
+import "orm.proto";
+
+option features.field_presence = IMPLICIT;
+option go_package = "example.com/listabletest/oas";
+
+message Shelf {
+  bytes id = 1 [(orm.field) = {
+    type: TYPE_UUID
+    key: true
+    default: ""
+  }];
+  string alias = 4 [(orm.field) = {
+    unique: true
+    default: ""
+  }];
+
+  option (orm.message) = {rpc: {crud: true}};
+}
+
+message Book {
+  bytes id = 1 [(orm.field) = {
+    type: TYPE_UUID
+    key: true
+    default: ""
+  }];
+  Shelf shelf = 2 [(orm.edge) = {}];
+  string title = 4 [(orm.field) = {default: ""}];
+
+  option (orm.message) = {
+    rpc: {
+      crud: true
+      list: {
+        filters: [{name: "shelf", number: 2}]
+      }
+    }
+  };
+}

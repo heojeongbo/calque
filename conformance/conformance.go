@@ -72,10 +72,11 @@ func Corpus() (importPaths []string, files []string) {
 	root := filepath.Dir(filepath.Dir(self))
 	return []string{
 			filepath.Join(root, "testdata/proto/valid"),
-			filepath.Join(root, "testdata/proto/_upstream"),
+			filepath.Join(root, "proto/orm"),
 		}, []string{
 			"apptest.proto", "apptest_svc.proto",
 			"erased.proto", "erased_svc.proto",
+			"listable.proto", "listable_svc.proto",
 			"naming.proto", "naming_svc.proto",
 		}
 }
@@ -154,6 +155,15 @@ func checkOperations(t *testing.T, p Pair, s *schema.Schema, reg *protoregistry.
 	target, _, _ := strings.Cut(p.Name, "+")
 	for _, e := range s.Sources() {
 		for _, op := range e.Rpc().Ops() {
+			if target == "ts" && op == schema.OpList {
+				// The TypeScript target does not emit a table-side list yet;
+				// its client already extracts a listing's items generically,
+				// and a local list belongs to the milestone that decides what
+				// a browser store's listing means. Named here so the gap
+				// cannot go quiet.
+				t.Logf("%s declares list; the ts table does not emit it yet (by design, not omission)", e.FullName())
+				continue
+			}
 			if target != "service" && !vocabularyShaped(reg, e, op) {
 				continue
 			}
@@ -175,6 +185,8 @@ func opContract(e *schema.Entity, op schema.Op) (method, input string) {
 		return "Patch", e.Name() + "PatchRequest"
 	case schema.OpErase:
 		return "Erase", e.Name() + "Ref"
+	case schema.OpList:
+		return "List", e.Name() + "ListRequest"
 	}
 	return "", ""
 }

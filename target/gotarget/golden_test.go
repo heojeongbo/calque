@@ -29,7 +29,7 @@ func generate(t *testing.T, cfgDoc string, files ...string) *gen.Output {
 	}
 
 	req, err := calquetest.CompileRequest(t.Context(),
-		[]string{"../../testdata/proto/valid", "../../testdata/proto/_upstream"}, param,
+		[]string{"../../testdata/proto/valid", "../../proto/orm"}, param,
 		files...)
 	require.NoError(t, err)
 
@@ -56,8 +56,19 @@ const defaultConfig = "version: 1\ntargets:\n  - {target: go, backend: entsql}\n
 //
 // UPDATE_GOLDEN=1 rewrites them; read the diff before committing it, because
 // the value of a golden is that it notices what you did not mean.
+//
+// Two generations, not one: the target refuses entities split across Go
+// packages -- ent generates from one directory -- so listable, the list
+// vocabulary's fixture, runs on its own and the two outputs are pinned as one
+// tree.
 func TestGolden(t *testing.T) {
-	calquetest.Golden(t, "testdata/golden", generate(t, defaultConfig))
+	out := generate(t, defaultConfig)
+	listable := generate(t, defaultConfig, "listable.proto", "listable_svc.proto")
+	for _, name := range listable.Names() {
+		body, _ := listable.Body(name)
+		require.NoError(t, out.Add("go", name, body))
+	}
+	calquetest.Golden(t, "testdata/golden", out)
 }
 
 // TestTwoNamingSystemsInOneLine is the property the whole target turns on, and
@@ -81,7 +92,7 @@ func TestTwoNamingSystemsInOneLine(t *testing.T) {
 // generated. Saying so names the flag instead of the symptom.
 func TestOpaqueAPIIsRequired(t *testing.T) {
 	req, err := calquetest.CompileRequest(t.Context(),
-		[]string{"../../testdata/proto/valid", "../../testdata/proto/_upstream"},
+		[]string{"../../testdata/proto/valid", "../../proto/orm"},
 		"module=example.com", // no default_api_level
 		"apptest.proto", "apptest_svc.proto")
 	require.NoError(t, err)

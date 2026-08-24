@@ -28,7 +28,7 @@ func request(t *testing.T, param string, files ...string) []byte {
 	t.Helper()
 
 	req, err := calquetest.CompileRequest(t.Context(),
-		[]string{"../testdata/proto/valid", "../testdata/proto/_upstream"}, param, files...)
+		[]string{"../testdata/proto/valid", "../proto/orm"}, param, files...)
 	require.NoError(t, err)
 
 	b, err := proto.Marshal(req)

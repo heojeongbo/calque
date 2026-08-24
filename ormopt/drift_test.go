@@ -261,3 +261,42 @@ func local(m protoreflect.MessageDescriptor) string {
 	}
 	return full
 }
+
+// TestUserFacingMatchesVendored: the vocabulary a schema is written against
+// (proto/orm, package orm — calque's published superset) and the one calque
+// decodes with (proto/calque/orm, package calque.orm) must agree number for
+// number on everything the internal copy vendors. The published tree may
+// carry more — upstream's order and patch_op files travel with it for
+// schemas that use them — but a message both trees have is one message, or
+// an annotation means two things depending on which file resolved it.
+func TestUserFacingMatchesVendored(t *testing.T) {
+	vendored := shapeOf(t, []string{"../proto"},
+		"calque/orm/orm.proto",
+		"calque/orm/options.proto",
+		"calque/orm/index.proto",
+		"calque/orm/ref.proto",
+		"calque/orm/rpc.proto",
+		"calque/orm/type.proto",
+	)
+	user := shapeOf(t, []string{"../proto/orm"},
+		"orm.proto",
+		"orm/options.proto",
+		"orm/index.proto",
+		"orm/ref.proto",
+		"orm/rpc.proto",
+		"orm/type.proto",
+	)
+
+	for name, want := range vendored.Messages {
+		got, ok := user.Messages[name]
+		require.True(t, ok, "proto/orm does not declare %s, which calque decodes", name)
+		require.Equal(t, want, got, "message %s: the published vocabulary and the decoding one disagree", name)
+	}
+	for name, want := range vendored.Enums {
+		got, ok := user.Enums[name]
+		require.True(t, ok, "proto/orm does not declare enum %s", name)
+		require.Equal(t, want, got, "enum %s", name)
+	}
+	require.Equal(t, vendored.Extensions, user.Extensions,
+		"the two trees must hang the same extensions off the same descriptor options")
+}

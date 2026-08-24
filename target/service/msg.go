@@ -261,6 +261,10 @@ func (t *Target) emitService(f *prow.File, e *entity, empty func() string) {
 			f.Comment(article("Erase deletes", name) + name)
 			f.P("rpc Erase(", name, "Ref) returns (", empty(), ");")
 		}
+		if e.def.Rpc().Has(schema.OpList) {
+			f.Comment("List reads the " + name + "s the filters match")
+			f.P("rpc List(", name, "ListRequest) returns (", name, "ListResponse);")
+		}
 	})
 }
 

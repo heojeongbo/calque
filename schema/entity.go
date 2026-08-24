@@ -22,6 +22,10 @@ type EntitySpec struct {
 
 	Rpc RpcSet
 
+	// List is the list operation's declaration; meaningful only when Rpc has
+	// OpList. Build resolves its filters.
+	List ListSpec
+
 	Source protoreflect.MessageDescriptor
 }
 
@@ -33,8 +37,9 @@ type Entity struct {
 	version *Field
 	erased  *Field
 
-	props []Prop
-	elems []Elem
+	props       []Prop
+	elems       []Elem
+	listFilters []*Edge
 }
 
 // NewEntity builds an entity. Build resolves its key, indexes and edges.

@@ -45,6 +45,8 @@ const (
 	OpErase Op = "erase"
 	// OpDelete removes a row.
 	OpDelete Op = "delete"
+	// OpList reads the rows the filters match.
+	OpList Op = "list"
 )
 
 // LookupKind is how rows are found.
@@ -107,6 +109,31 @@ type Assign struct {
 	Clear bool
 }
 
+// FilterKind is what one filter arm narrows by.
+type FilterKind string
+
+const (
+	// FilterRef narrows to the rows a candidate key names -- any of them,
+	// which is what makes a listing a superset of a get.
+	FilterRef FilterKind = "ref"
+	// FilterEdge narrows to the rows whose edge points at a given target.
+	FilterEdge FilterKind = "edge"
+)
+
+// Filter is one arm of a listing's filter set. Arms are AND-combined: each
+// filter a request carries narrows the listing further.
+type Filter struct {
+	Kind FilterKind
+
+	// Edge is the relation, for FilterEdge.
+	Edge *schema.Edge
+
+	// Number is the arm's field number in the request contract: the edge's
+	// own for FilterEdge, the key's for FilterRef -- the schema's numbers, so
+	// a contract being replaced keeps its wire shape.
+	Number int32
+}
+
 // Guard is an optimistic lock.
 //
 // The comparison must happen inside the write, not before it. The Go side of
@@ -157,10 +184,18 @@ type Plan struct {
 
 	// Guard is the optimistic lock, for OpUpdate on a versioned entity.
 	Guard *Guard
+
+	// Filters is the listing's arms, for OpList: ref first, then the declared
+	// edges in order.
+	Filters []Filter
+
+	// Limit says the listing takes a row cap. Always true today; it is a
+	// field so the day a schema can say otherwise, the targets already ask.
+	Limit bool
 }
 
 // Set is every plan for one entity, in emission order: the reads in Keys()
-// order, then add, patch, erase.
+// order, then add, patch, erase, list.
 type Set struct {
 	Entity *schema.Entity
 	Plans  []*Plan

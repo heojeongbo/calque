@@ -10,10 +10,15 @@ const (
 	OpGet   Op = "get"
 	OpPatch Op = "patch"
 	OpErase Op = "erase"
+
+	// OpList is calque's addition to the operation set -- upstream's crud
+	// stops at erase -- and crud does not imply it: an entity is listable
+	// because its schema says `list`, one entity at a time.
+	OpList Op = "list"
 )
 
 // AllOps is every operation, in the order they are generated.
-func AllOps() []Op { return []Op{OpAdd, OpGet, OpPatch, OpErase} }
+func AllOps() []Op { return []Op{OpAdd, OpGet, OpPatch, OpErase, OpList} }
 
 // RpcSet is the operations an entity declares.
 //
