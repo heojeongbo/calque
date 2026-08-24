@@ -138,6 +138,21 @@ class Store {
 		return this.rows.delete(k);
 	}
 
+	/** deleteBy removes the first row a query matches, and says whether one did. */
+	deleteBy(q: Record<string, unknown>): boolean {
+		for (const [k, row] of this.rows.entries()) {
+			let hit = true;
+			for (const [path, want] of Object.entries(q)) {
+				if (!eq(at(row, path), want)) {
+					hit = false;
+					break;
+				}
+			}
+			if (hit) return this.rows.delete(k);
+		}
+		return false;
+	}
+
 	/**
 	 * enforce refuses a row that would collide with another on a unique index.
 	 *
@@ -309,6 +324,49 @@ export class TableBase<Desc extends DescMessage = DescMessage> {
 			}
 			this._table.put(k, row);
 			return true;
+		});
+	}
+
+	/**
+	 * Read one row, apply fn to its hydrated value, and write the result back
+	 * — one _tx, so a guard that throws inside fn refuses the write with
+	 * nothing written and an answer that cannot go stale before the write
+	 * lands. `by` is a primary key or a query object shaped like the ones the
+	 * generated lookups build.
+	 *
+	 * A row that is not there is NotFound: updating is a promise about an
+	 * existing row, and quietly inserting instead would be a different
+	 * operation wearing its name.
+	 */
+	async _update(
+		by: Key | Record<string, unknown>,
+		fn: (v: V_<Desc>) => V_<Desc>,
+	): Promise<V_<Desc>> {
+		return this._db._tx(() => {
+			const row =
+				typeof by === "object"
+					? this._table.find(by as Record<string, unknown>)
+					: this._table.get(by);
+			if (row === undefined) throw this._err("not found", Code.NotFound);
+			const v = fn(this._hydrate(row));
+			const [k, data] = this._makeDehydrated(v);
+			this._table.put(k, data);
+			return v;
+		});
+	}
+
+	/**
+	 * Remove one row, and say NotFound when there was nothing to remove —
+	 * erasing a row that does not exist is a caller holding a stale name, and
+	 * telling them beats succeeding at nothing.
+	 */
+	async _delete(by: Key | Record<string, unknown>): Promise<void> {
+		return this._db._tx(() => {
+			const gone =
+				typeof by === "object"
+					? this._table.deleteBy(by as Record<string, unknown>)
+					: this._table.delete(by);
+			if (!gone) throw this._err("not found", Code.NotFound);
 		});
 	}
 }

@@ -53,6 +53,18 @@ class Rows extends TableBase<DescMessage> {
 	async read(id: string): Promise<Row> {
 		return this._query((t) => t.get(id)) as unknown as Promise<Row>;
 	}
+
+	async update(id: string, fn: (v: Row) => Row): Promise<Row> {
+		return (await this._update(id, fn as never)) as unknown as Row;
+	}
+
+	async remove(id: string): Promise<void> {
+		return this._delete(id);
+	}
+
+	async removeBy(q: Record<string, unknown>): Promise<void> {
+		return this._delete(q);
+	}
 }
 
 function row(id: string, name: string, version: number): Row {
@@ -66,7 +78,9 @@ describe("TableBase over a real IndexedDB", () => {
 	beforeEach(() => {
 		const indexedDB = new IDBFactory();
 		db = new Dexie("test", { indexedDB }) as DbOf<DescMessage>;
-		db.version(1).stores({ "test.Row": "id" });
+		// `name` is indexed so the query-object halves of _update and _delete
+		// have something to find by, the way a generated lookup does.
+		db.version(1).stores({ "test.Row": "id,name" });
 		rows = new Rows(db, RowSchema);
 	});
 
@@ -107,6 +121,36 @@ describe("TableBase over a real IndexedDB", () => {
 	it("reports that it did write", async () => {
 		expect(await rows.put(row("a", "first", 1))).toBe(true);
 		expect(await rows.put(row("a", "second", 2))).toBe(true);
+	});
+
+	// Conformance item 5's write half: the guard runs inside the write, a
+	// refusal writes nothing, and the caller hears about it.
+	it("updates atomically, and a guard that throws writes nothing", async () => {
+		await rows.put(row("a", "first", 1));
+
+		const updated = await rows.update("a", (v) => ({ ...v, name: "second" }));
+		expect(updated.name).toBe("second");
+		expect((await rows.read("a")).name).toBe("second");
+
+		await expect(
+			rows.update("a", () => {
+				throw new Error("stale");
+			}),
+		).rejects.toThrow(/stale/);
+		expect((await rows.read("a")).name).toBe("second");
+
+		await expect(rows.update("nope", (v) => v)).rejects.toThrow(/not found/);
+	});
+
+	it("deletes by key and by query, and NotFound when neither is there", async () => {
+		await rows.put(row("a", "first", 1));
+		await rows.remove("a");
+		await expect(rows.read("a")).rejects.toThrow(/not found/);
+		await expect(rows.remove("a")).rejects.toThrow(/not found/);
+
+		await rows.put(row("b", "second", 1));
+		await rows.removeBy({ name: "second" });
+		await expect(rows.read("b")).rejects.toThrow(/not found/);
 	});
 
 	// Equal versions are not newer, so the write is declined. Otherwise two

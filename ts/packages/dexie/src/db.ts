@@ -154,4 +154,51 @@ export class TableBase<Desc extends DescMessage = DescMessage> {
 			return true;
 		});
 	}
+
+	/**
+	 * Read one row, apply fn to its hydrated value, and write the result back
+	 * — all in one transaction, which is what lets fn hold an optimistic
+	 * lock: a guard that throws inside fn refuses the write with nothing
+	 * written, and the answer it based that refusal on cannot go stale before
+	 * the write lands. `by` is a primary key or a query object shaped like
+	 * the ones the generated lookups build.
+	 *
+	 * A row that is not there is NotFound: updating is a promise about an
+	 * existing row, and quietly inserting instead would be a different
+	 * operation wearing its name.
+	 */
+	async _update(
+		by: Key | Record<string, unknown>,
+		fn: (v: V_<Desc>) => V_<Desc>,
+	): Promise<V_<Desc>> {
+		return this._db.transaction("rw", this._table, async () => {
+			const u =
+				typeof by === "object"
+					? await this._table.where(by as Record<string, Key>).first()
+					: await this._table.get(by);
+			if (u === undefined) throw this._err("not found", Code.NotFound);
+			const v = fn(this._hydrate(u));
+			const [k, data] = this._makeDehydrated(v);
+			await this._table.put(data as E_<Desc>, k);
+			return v;
+		});
+	}
+
+	/**
+	 * Remove one row, and say NotFound when there was nothing to remove —
+	 * erasing a row that does not exist is a caller holding a stale name, and
+	 * telling them beats succeeding at nothing.
+	 */
+	async _delete(by: Key | Record<string, unknown>): Promise<void> {
+		if (typeof by === "object") {
+			const n = await this._table.where(by as Record<string, Key>).delete();
+			if (n === 0) throw this._err("not found", Code.NotFound);
+			return;
+		}
+		return this._db.transaction("rw", this._table, async () => {
+			const u = await this._table.get(by);
+			if (u === undefined) throw this._err("not found", Code.NotFound);
+			await this._table.delete(by);
+		});
+	}
 }

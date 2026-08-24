@@ -58,6 +58,18 @@ class Rows extends TableBase<DescMessage> {
 	async bySlug(alias: string, tenant: string): Promise<Row> {
 		return (await this._find({ alias, "tenant.id": tenant })) as unknown as Row;
 	}
+
+	async update(id: string, fn: (v: Row) => Row): Promise<Row> {
+		return (await this._update(id, fn as never)) as unknown as Row;
+	}
+
+	async remove(id: string): Promise<void> {
+		return this._delete(id);
+	}
+
+	async removeBy(q: Record<string, unknown>): Promise<void> {
+		return this._delete(q);
+	}
 }
 
 function row(id: string, alias: string, version: number, tenant?: string): Row {
@@ -141,6 +153,40 @@ describe("TableBase over the memory store", () => {
 		await expect(stray.read("a")).rejects.toSatisfy(
 			(e) => e instanceof ConnectError && e.code === Code.Internal,
 		);
+	});
+
+	// Conformance item 5's write half: the guard runs inside the write, a
+	// refusal writes nothing, and the caller hears about it.
+	it("updates atomically, and a guard that throws writes nothing", async () => {
+		await rows.put(row("a", "first", 1));
+
+		const updated = await rows.update("a", (v) => ({ ...v, alias: "second" }));
+		expect(updated.alias).toBe("second");
+		expect((await rows.read("a")).alias).toBe("second");
+
+		await expect(
+			rows.update("a", () => {
+				throw new ConnectError("stale", Code.FailedPrecondition);
+			}),
+		).rejects.toMatchObject({ code: Code.FailedPrecondition });
+		expect((await rows.read("a")).alias).toBe("second");
+
+		await expect(rows.update("nope", (v) => v)).rejects.toMatchObject({
+			code: Code.NotFound,
+		});
+	});
+
+	it("deletes by key and by query, and NotFound when neither is there", async () => {
+		await rows.put(row("a", "first", 1, "t1"));
+		await rows.remove("a");
+		await expect(rows.read("a")).rejects.toMatchObject({ code: Code.NotFound });
+		await expect(rows.remove("a")).rejects.toMatchObject({
+			code: Code.NotFound,
+		});
+
+		await rows.put(row("b", "second", 1, "t2"));
+		await rows.removeBy({ alias: "second", "tenant.id": "t2" });
+		await expect(rows.read("b")).rejects.toMatchObject({ code: Code.NotFound });
 	});
 
 	it("refuses a query with an undefined component", async () => {
