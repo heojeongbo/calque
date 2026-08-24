@@ -75,6 +75,13 @@ and the diff is empty.
 | **Go**, on ent and SQL | **complete** — 42 of 42 files byte-identical, and the replaced tree's own test suites pass against the generated code |
 | **the service contract**, as `.proto` | **complete** — the input the other two read, and it takes no backend ([why](docs/targets/service.md)) |
 
+Those counts come from the [reference tests](docs/development.md#reference-tests),
+which point at the deployment's private proto and output trees and therefore
+cannot run in CI: they are environment-gated, CI says so in its summary rather
+than letting the skip pass for a pass, and the owner runs them locally before
+each tag. What CI does run is everything else — the committed golden corpus is
+the public half of the same gate.
+
 The two npm runtime packages are published from [`ts/`](ts). There is no Go
 equivalent and none is needed — ent already is that layer, so the generated Go
 depends on calque for nothing at run time

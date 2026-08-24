@@ -71,6 +71,13 @@ func TestEntAndProtocDisagree(t *testing.T) {
 func TestAcronymsMatchEnt(t *testing.T) {
 	path := entFuncsPath(t)
 	if path == "" {
+		// A skip is honest on a developer's cold machine and a lie in CI: the
+		// machine this guard exists for is exactly the one that starts with an
+		// empty cache, so there the workflow seeds ent first and an empty cache
+		// means the seeding broke, not that there is nothing to check.
+		if os.Getenv("CI") != "" {
+			t.Fatal("ent is not in the module cache; CI seeds it before the suite, so the drift guard would silently not run")
+		}
 		t.Skip("ent is not in the module cache")
 	}
 

@@ -21,9 +21,26 @@ jobs:
           # go.mod is deliberately the oldest toolchain that works; reading it
           # here keeps the floor from drifting upward unnoticed.
           go-version-file: go.mod
+      # internal/entname's drift guard reads ent's source out of the module
+      # cache. calque deliberately depends on no ent, so a cold cache -- which
+      # CI always is -- would skip the one check this machine exists to run;
+      # the test fails rather than skips under CI, and this is what feeds it.
+      - name: seed ent into the module cache
+        run: cd "$(mktemp -d)" && go mod init seed && go get entgo.io/ent@latest
       - run: go test ./...
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
+      # The 28/28 and 42/42 in the README come from reference tests pointed at
+      # a private deployment tree; they skip when CALQUE_REFERENCE_* is unset,
+      # which here is always. Saying so beats letting the skip pass for a pass.
+      - name: report what this run did not check
+        run: |
+          {
+            echo "**Reference gate not exercised.** The byte-identity tests"
+            echo "against the private deployment tree (README's 28/28 and 42/42)"
+            echo "need \`CALQUE_REFERENCE_*\` and skip here; the owner runs them"
+            echo "locally before each tag. See docs/development.md#reference-tests."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # Output that moved *and* a golden somebody regenerated is the case
   # `go test` alone cannot catch.
@@ -47,6 +64,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: seed ent into the module cache
+        run: cd "$(mktemp -d)" && go mod init seed && go get entgo.io/ent@latest
       - run: env CALQUE_TS_HEADER=x CALQUE_DEXIE_COMPAT=none go test ./...
 
   ts:
