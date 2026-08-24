@@ -168,6 +168,13 @@ declared under a name no row has, so it is never used
 	it — that changes the stored schema and needs a Dexie version bump.
 ```
 
+The write methods inherit the split rather than escape it: `patch` and `erase`
+resolve a secondary ref through the same value-spelled query paths a `get`
+uses, so under `orm-ts` they ask Dexie for an index the schema string declared
+under the proto name — a raw Dexie error where `compat: none` finds the row.
+A store whose indexes are declared under names no row carries was never going
+to write by them either; the fix is the same one, the version bump.
+
 Two other reproduced bugs are often lumped in with this and are **not** gated on
 `compat` — they happen either way, because the target does not read the setting:
 
