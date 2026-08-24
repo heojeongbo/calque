@@ -152,6 +152,13 @@ func (b *Backend) DefaultRuntime() string { return "@heojeongbo/calque-memory" }
 // SchemaExpr declares one table to the runtime: its key path and its indexes,
 // as a literal, because this store's schema has structure rather than a
 // mini-DSL.
+//
+// It covers Keys() and then the hidden unique indexes Keys() leaves out.
+// Hidden means "not a lookup", not "not a constraint": the store still has to
+// hold the uniqueness, and a reference store that quietly dropped it would be
+// reproducing the exact silence conformance item 3 is about. The dexie schema
+// string has the same gap and records it in its own tests; here it is closed,
+// because this store answers for the contract rather than for a predecessor.
 func (b *Backend) SchemaExpr(e *schema.Entity) (string, error) {
 	if e.Key() == nil {
 		return "", fmt.Errorf("memory: %s has no key", e.FullName())
@@ -161,19 +168,34 @@ func (b *Backend) SchemaExpr(e *schema.Entity) (string, error) {
 	sb.WriteString(`{ key: "` + string(e.Key().Names().Value) + `", indexes: [`)
 
 	first := true
-	for _, key := range e.Keys() {
-		if key == schema.Elem(e.Key()) {
-			continue
-		}
+	write := func(key schema.Elem) error {
 		paths, err := indexPaths(key)
 		if err != nil {
-			return "", fmt.Errorf("memory: %s: %w", e.FullName(), err)
+			return fmt.Errorf("memory: %s: %w", e.FullName(), err)
 		}
 		if !first {
 			sb.WriteString(", ")
 		}
 		first = false
 		sb.WriteString(`{ paths: ["` + strings.Join(paths, `", "`) + `"], unique: true }`)
+		return nil
+	}
+
+	for _, key := range e.Keys() {
+		if key == schema.Elem(e.Key()) {
+			continue
+		}
+		if err := write(key); err != nil {
+			return "", err
+		}
+	}
+	for _, idx := range e.Indexes() {
+		if !idx.IsUnique() || !idx.IsHidden() {
+			continue
+		}
+		if err := write(idx); err != nil {
+			return "", err
+		}
 	}
 	sb.WriteString("] }")
 	return sb.String(), nil

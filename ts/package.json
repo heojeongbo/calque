@@ -14,7 +14,9 @@
 		"release:runtime": "./scripts/with-env.sh pnpm --filter @heojeongbo/calque-runtime release",
 		"release:runtime:dry": "./scripts/with-env.sh pnpm --filter @heojeongbo/calque-runtime release:dry",
 		"release:dexie": "./scripts/with-env.sh pnpm --filter @heojeongbo/calque-dexie release",
-		"release:dexie:dry": "./scripts/with-env.sh pnpm --filter @heojeongbo/calque-dexie release:dry"
+		"release:dexie:dry": "./scripts/with-env.sh pnpm --filter @heojeongbo/calque-dexie release:dry",
+		"release:memory": "./scripts/with-env.sh pnpm --filter @heojeongbo/calque-memory release",
+		"release:memory:dry": "./scripts/with-env.sh pnpm --filter @heojeongbo/calque-memory release:dry"
 	},
 	"packageManager": "pnpm@10.11.0",
 	"devDependencies": {

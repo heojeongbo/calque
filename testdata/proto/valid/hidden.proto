@@ -1,0 +1,35 @@
+edition = "2023";
+
+// Package hiddentest carries the one shape no other fixture has: a unique
+// index marked hidden. Hidden means "not a lookup", not "not a constraint" --
+// the store still holds the uniqueness; nothing generates a getter for it.
+//
+// It is compiled by the memory backend's tests and by nothing else: it is not
+// in any golden corpus, because the dexie schema string drops hidden indexes
+// (a recorded gap, see backend/dexie's tests) and adding it there would pin
+// the gap as a byte rather than a note.
+package hiddentest;
+
+import "orm.proto";
+
+option features.field_presence = IMPLICIT;
+
+message Ticket {
+  bytes id = 1 [(orm.field) = {
+    type: TYPE_UUID
+    key: true
+    default: ""
+  }];
+
+  string serial = 4 [(orm.field) = {default: ""}];
+
+  option (orm.message) = {
+    rpc: {crud: true}
+    indexes: [{
+      name: "serial"
+      refs: [{name: "serial", number: 4}]
+      unique: true
+      hidden: true
+    }]
+  };
+}

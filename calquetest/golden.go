@@ -36,7 +36,11 @@ func Golden(t *testing.T, dir string, out *gen.Output) {
 				t.Fatal(err)
 			}
 		}
-		t.Log("goldens rewritten")
+		if len(out.Names()) == 0 {
+			t.Log("nothing was emitted; any previous goldens were removed")
+		} else {
+			t.Log("goldens rewritten")
+		}
 		return
 	}
 
@@ -69,7 +73,18 @@ func Golden(t *testing.T, dir string, out *gen.Output) {
 		delete(emitted, name)
 		return nil
 	})
-	if err != nil {
+	switch {
+	case os.IsNotExist(err):
+		// No goldens committed at all -- a new target's first run. The
+		// per-file subtests above already said what to do for everything that
+		// was emitted; the one case with nothing else to say is nothing
+		// emitted either, which deserves its own sentence rather than a raw
+		// lstat error.
+		if len(out.Names()) == 0 {
+			t.Errorf("nothing was emitted and no goldens are committed under %s", dir)
+		}
+		return
+	case err != nil:
 		t.Fatal(err)
 	}
 	for name := range emitted {

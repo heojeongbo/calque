@@ -140,6 +140,19 @@ func TestSchemaExpr(t *testing.T) {
 	}
 }
 
+// TestHiddenUniqueIndexIsStillHeld: hidden means "not a lookup", not "not a
+// constraint". Keys() excludes hidden indexes because nothing looks a row up
+// by one, but the store still has to hold the uniqueness -- silently dropping
+// it is the exact failure conformance item 3 is about.
+func TestHiddenUniqueIndexIsStillHeld(t *testing.T) {
+	s := parse(t, "hidden.proto")
+	got, err := configured(t, "").SchemaExpr(entity(t, s, "hiddentest.Ticket"))
+	require.NoError(t, err)
+	require.Equal(t,
+		`{ key: "id", indexes: [{ paths: ["serial"], unique: true }] }`,
+		got)
+}
+
 // TestQueryPathIsTheRowsShape: nested for an edge, value-spelled, no compat.
 func TestQueryPathIsTheRowsShape(t *testing.T) {
 	s := parse(t, "naming.proto")

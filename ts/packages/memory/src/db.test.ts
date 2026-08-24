@@ -142,4 +142,89 @@ describe("TableBase over the memory store", () => {
 			(e) => e instanceof ConnectError && e.code === Code.Internal,
 		);
 	});
+
+	it("refuses a query with an undefined component", async () => {
+		// An undefined value means an encoder upstream rejected the input -- a
+		// malformed uuid answers undefined -- and matching it against absent
+		// paths would return an arbitrary row instead of an error.
+		await rows.put(row("a", "first", 1));
+		await expect(
+			rows.bySlug("first", undefined as unknown as string),
+		).rejects.toMatchObject({ code: Code.InvalidArgument });
+	});
+
+	it("accepts the as-const schema literal the generator emits", () => {
+		// schemas() in generated db.g.ts returns `{ ... } as const`, whose
+		// arrays are readonly tuples. The constructor's types must take them,
+		// or every consumer of the generated code fails to compile.
+		const literal = {
+			"test.Row": {
+				key: "id",
+				indexes: [{ paths: ["alias", "tenant.id"], unique: true }],
+			},
+		} as const;
+		expect(new MemDb(literal)).toBeInstanceOf(MemDb);
+	});
+});
+
+/**
+ * The generated _hydrate mutates its argument in place -- it re-spells uuid
+ * text back into bytes -- which is safe over IndexedDB only because IndexedDB
+ * clones on every read. This table mimics that mutation so the suite holds the
+ * reference store to the same contract: a read must never corrupt what is
+ * stored.
+ */
+class MutatingRows extends TableBase<DescMessage> {
+	protected override _dehydrate(v: Row): [string, unknown] {
+		return [v.id, { ...v }];
+	}
+
+	protected override _hydrate(v: unknown): Row {
+		const row = v as Record<string, unknown>;
+		// The shape of `v.id = uuid.str_u8(v.id)`: replace a stored component
+		// with a different representation, in place.
+		row.alias = new TextEncoder().encode(String(row.alias));
+		return v as Row;
+	}
+
+	protected override _clone(v: never): never {
+		return { ...(v as Row) } as never;
+	}
+
+	async add(v: Row): Promise<string> {
+		return (await this._insert(v as never)) as string;
+	}
+
+	async read(id: string): Promise<Row> {
+		return (await this._get(id)) as unknown as Row;
+	}
+}
+
+describe("a mutating _hydrate cannot corrupt the store", () => {
+	let rows: MutatingRows;
+
+	beforeEach(() => {
+		const db = new MemDb({
+			"test.Row": {
+				key: "id",
+				indexes: [{ paths: ["alias", "tenant.id"], unique: true }],
+			},
+		});
+		rows = new MutatingRows(db, RowSchema);
+	});
+
+	it("reads the same row twice and gets the same answer", async () => {
+		await rows.add(row("a", "first", 1, "t1"));
+		const first = await rows.read("a");
+		const second = await rows.read("a");
+		expect(second.alias).toEqual(first.alias);
+	});
+
+	it("still enforces uniqueness after a read hydrated the row", async () => {
+		await rows.add(row("a", "slug", 1, "t1"));
+		await rows.read("a");
+		await expect(rows.add(row("b", "slug", 1, "t1"))).rejects.toMatchObject({
+			code: Code.AlreadyExists,
+		});
+	});
 });

@@ -88,7 +88,13 @@ jobs:
           cache: pnpm
           cache-dependency-path: ts/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      # Build first: the packages resolve their workspace dependency through
+      # exports that point at dist/, which is gitignored -- so on the cold
+      # checkout CI always is, typecheck and test can only see the runtime
+      # after `pnpm -r build` (topological) has produced it. A warm developer
+      # tree hides this by carrying stale dist/ artifacts, which is exactly
+      # the machine-dependence this file exists to remove.
+      - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm build
       - run: pnpm check

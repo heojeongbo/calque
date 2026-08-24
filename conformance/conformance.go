@@ -16,6 +16,7 @@ package conformance
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -45,11 +46,22 @@ type Pair struct {
 	// Files overrides the corpus files to compile, for a pair whose target
 	// cannot read the whole corpus. Empty means all of it.
 	Files []string
+
+	// ImportPaths overrides where the corpus is read from, for a build the
+	// shared corpus cannot reach -- a vendored consumer or a -trimpath binary,
+	// neither of which carries calque's testdata. Empty means the shared
+	// corpus.
+	ImportPaths []string
 }
 
 // Corpus is the proto tree every pair is checked against: calque's own valid
 // fixtures, resolved relative to this source file so an out-of-tree import
 // reads them straight out of the module cache.
+//
+// Two build modes cannot reach it, and Emit says so by name instead of
+// failing on an open() nobody can place: `go mod vendor` copies packages
+// without their testdata, and -trimpath makes the resolved path relative to
+// nothing. Both set Pair.ImportPaths to a corpus of their own.
 func Corpus() (importPaths []string, files []string) {
 	_, self, _, _ := runtime.Caller(0)
 	root := filepath.Dir(filepath.Dir(self))
@@ -67,6 +79,15 @@ func Corpus() (importPaths []string, files []string) {
 // the input to a language-side harness, and to Run.
 func Emit(ctx context.Context, p Pair) (*gen.Output, error) {
 	paths, files := Corpus()
+	if len(p.ImportPaths) > 0 {
+		paths = p.ImportPaths
+	} else if _, err := os.Stat(paths[0]); err != nil {
+		return nil, fmt.Errorf(
+			"conformance: the shared corpus is not at %s: %w\n"+
+				"\tit resolves relative to calque's source and travels in the module cache;\n"+
+				"\ta vendored or -trimpath build does not carry it -- set Pair.ImportPaths\n"+
+				"\t(and Files) to a corpus of your own", paths[0], err)
+	}
 	if len(p.Files) > 0 {
 		files = p.Files
 	}

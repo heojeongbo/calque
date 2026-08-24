@@ -17,17 +17,23 @@ export type ValueOf<Desc extends DescMessage> = V_<Desc>;
 export type EntityOf<Desc extends DescMessage> = E_<Desc>;
 export type DbOf<Desc extends DescMessage> = MemDb;
 
-/** One index over a dehydrated row. */
+/**
+ * One index over a dehydrated row.
+ *
+ * The arrays are readonly because the generator declares schemas `as const`:
+ * a mutable array type here would refuse exactly the literals the generated
+ * `schemas()` returns.
+ */
 export interface TableIndex {
 	/** Paths into the row, in declaration order — `"alias"`, `"tenant.id"`. */
-	paths: string[];
-	unique: boolean;
+	readonly paths: readonly string[];
+	readonly unique: boolean;
 }
 
 /** What the generator declares for one table: its key path and its indexes. */
 export interface TableSchema {
-	key: string;
-	indexes: TableIndex[];
+	readonly key: string;
+	readonly indexes: readonly TableIndex[];
 }
 
 /**
@@ -82,8 +88,20 @@ class Store {
 		readonly schema: TableSchema,
 	) {}
 
+	/**
+	 * get and find answer with a structured clone, never the stored object.
+	 *
+	 * The generated `_hydrate` mutates its argument in place — it re-spells
+	 * uuid text back into bytes — and handing it the Map's own row would let
+	 * one read corrupt the store: the second read of the same row would throw,
+	 * lookups would miss, and unique enforcement would silently stop seeing
+	 * the row. IndexedDB clones on every read, which is the only reason the
+	 * byte-identical Dexie path never had to think about this; the reference
+	 * store has to do it on purpose.
+	 */
 	get(k: Key): Record<string, unknown> | undefined {
-		return this.rows.get(k);
+		const row = this.rows.get(k);
+		return row === undefined ? undefined : structuredClone(row);
 	}
 
 	find(q: Record<string, unknown>): Record<string, unknown> | undefined {
@@ -95,14 +113,17 @@ class Store {
 					break;
 				}
 			}
-			if (hit) return row;
+			if (hit) return structuredClone(row);
 		}
 		return undefined;
 	}
 
 	add(k: Key, row: Record<string, unknown>): void {
 		if (this.rows.has(k)) {
-			throw new ConnectError(`${this.name}: already exists`, Code.AlreadyExists);
+			throw new ConnectError(
+				`${this.name}: already exists`,
+				Code.AlreadyExists,
+			);
 		}
 		this.enforce(row, undefined);
 		this.rows.set(k, row);
@@ -239,8 +260,20 @@ export class TableBase<Desc extends DescMessage = DescMessage> {
 		return this._hydrate(row);
 	}
 
-	/** _find reads one row by a query object keyed with store paths. */
+	/**
+	 * _find reads one row by a query object keyed with store paths.
+	 *
+	 * An undefined component is refused rather than matched: it means an
+	 * encoder upstream rejected the value — a malformed uuid answers
+	 * undefined — and a query that treated it as "path is absent" would
+	 * return an arbitrary row instead of the error the caller needs.
+	 */
 	async _find(q: Record<string, unknown>): Promise<V_<Desc>> {
+		for (const [path, want] of Object.entries(q)) {
+			if (want === undefined) {
+				throw this._err(`invalid ${path}`, Code.InvalidArgument);
+			}
+		}
 		const row = this._table.find(q);
 		if (row === undefined) throw this._err("not found", Code.NotFound);
 		return this._hydrate(row);

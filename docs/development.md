@@ -4,8 +4,13 @@
 go test ./...
 test -z "$(gofmt -l .)" && go vet ./...
 
-cd ts && pnpm -r typecheck && pnpm -r test && pnpm -r build
+cd ts && pnpm -r build && pnpm -r typecheck && pnpm -r test
 ```
+
+Build before typecheck: the packages resolve each other through `exports` that
+point at gitignored `dist/`, so on a cold checkout nothing typechecks until
+`pnpm -r build` (topological) has produced the runtime. A warm tree hides this
+with stale artifacts, which is why CI runs the same order.
 
 Two more before committing something that touches emission. The first catches
 the case `go test` alone cannot — output that moved *and* a golden somebody
@@ -28,8 +33,8 @@ That is the whole suite. There is no protoc in the test path and no buf:
 [`bufbuild/protocompile`](https://github.com/bufbuild/protocompile), so a
 checkout with a Go toolchain can run everything.
 
-One thing in there looks unnecessary and is not. `protoc.Request` marshals the
-request and unmarshals it again before handing it over. In process, an extension
+One thing in there looks unnecessary and is not. `calquetest.Request` marshals
+the request and unmarshals it again before handing it over. In process, an extension
 resolved against a compiled-in type arrives as a typed value; over the wire from
 real protoc it arrives as `dynamicpb`. Round-tripping makes the test path
 identical to production — and without it a path that worked in tests panicked in
@@ -199,13 +204,18 @@ cd ts
 pnpm -r build
 pnpm release:runtime:dry     # then without :dry
 pnpm release:dexie:dry
+pnpm release:memory:dry
 ```
 
-Runtime before dexie, and with **pnpm** rather than npm. `calque-dexie` depends
-on `calque-runtime` as `workspace:0.1.0`, and `pnpm publish` is what rewrites
-that into a real version range on the way out — `npm publish` would upload the
-`workspace:` protocol verbatim and produce a package nobody can install. The
-failure is silent until someone tries.
+Runtime before the adapters, and with **pnpm** rather than npm. `calque-dexie`
+and `calque-memory` depend on `calque-runtime` as `workspace:0.1.0`, and
+`pnpm publish` is what rewrites that into a real version range on the way out —
+`npm publish` would upload the `workspace:` protocol verbatim and produce a
+package nobody can install. The failure is silent until someone tries.
+
+Every adapter the plugin's registry can name must be on npm: generated code
+imports the paired backend's package by default, so a registered backend whose
+adapter was never published is a 404 in somebody's install.
 
 `with-env.sh` refuses to run without `ts/.env` and `ts/.npmrc`, both gitignored:
 the first holds `NPM_TOKEN` and the second is what points npm at
