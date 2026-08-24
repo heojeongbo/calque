@@ -1,0 +1,59 @@
+edition = "2023";
+
+// A service contract for namingtest, hand-written like apptest's.
+//
+// It exists so the golden corpus shows conformance item 4 in emitted output: a
+// candidate key whose proto and JSON names differ, looked up through a Ref
+// whose single-member unique index gets a RefBy message of its own. No
+// go_package on purpose -- naming.proto is the one fixture that pins the
+// service target's carries-none warning, so this contract stays out of the Go
+// golden corpus and in the TypeScript one.
+package namingtest;
+
+import "google/protobuf/empty.proto";
+import "naming.proto";
+
+service DeviceService {
+  rpc Add(DeviceAddRequest) returns (Device);
+  rpc Get(DeviceGetRequest) returns (Device);
+  rpc Patch(DevicePatchRequest) returns (Device);
+  rpc Erase(DeviceRef) returns (google.protobuf.Empty);
+}
+
+message DeviceAddRequest {
+  bytes id = 1;
+  string token_hash = 4;
+  string device_id = 5;
+  string alias = 6;
+}
+
+message DeviceRefByDevice {
+  string device_id = 5;
+}
+
+message DeviceRef {
+  oneof key {
+    bytes id = 1;
+    string token_hash = 4;
+    DeviceRefByDevice device = 5;
+  }
+}
+
+message DeviceSelect {
+  bool all = 1;
+  bool token_hash = 4;
+  bool device_id = 5;
+  bool alias = 6;
+}
+
+message DeviceGetRequest {
+  DeviceRef ref = 1;
+  DeviceSelect select = 2;
+}
+
+message DevicePatchRequest {
+  DeviceRef ref = 1;
+  string token_hash = 7;
+  string device_id = 9;
+  string alias = 11;
+}

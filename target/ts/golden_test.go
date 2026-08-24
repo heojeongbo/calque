@@ -18,9 +18,16 @@ import (
 func generate(t *testing.T, cfgDoc string) *gen.Output {
 	t.Helper()
 
+	// The whole valid corpus, not just apptest: erased carries soft delete, a
+	// version guard, a unique edge as a lookup key, an immutable prop and a
+	// nullable one; naming carries the multi-word candidate keys conformance
+	// item 4 is about. What the emitters make of those shapes belongs in the
+	// committed goldens, not only in the environment-gated reference run.
 	req, err := protoc.CompileRequest(t.Context(),
 		[]string{"../../testdata/proto/valid", "../../testdata/proto/_upstream"}, "",
-		"apptest.proto", "apptest_svc.proto")
+		"apptest.proto", "apptest_svc.proto",
+		"erased.proto", "erased_svc.proto",
+		"naming.proto", "naming_svc.proto")
 	require.NoError(t, err)
 
 	s, files, err := ormcompat.ParseFiles(req)

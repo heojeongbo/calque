@@ -1,0 +1,112 @@
+edition = "2023";
+
+// A service contract for erasedtest, hand-written like apptest's.
+//
+// It exists so the golden corpus covers the shapes erased.proto was written
+// for -- soft delete, a version guard with its force companion, a unique edge
+// as a lookup key, an immutable prop absent from the patch, and a nullable one
+// with a _null companion -- in emitted output, not just in the service
+// target's own goldens. The shapes follow what the service target generates
+// for erased.proto; the file stays hand-maintained for the same reason
+// apptest_svc.proto does.
+//
+// It is in the TypeScript golden corpus and not the Go one, and the reason is
+// a finding: the unique-edge arm below -- `HolderRef holder`, the shape the
+// service target emits and the TypeScript target reads -- is one the Go
+// target's shapeOf cannot consume; it expects a wrapper message carrying a
+// `holder` field, the way an index arm is wrapped. The predecessors never met
+// this shape on the Go side because that pipeline excluded the entities that
+// have it (conformance item 1), so the disagreement is calque's to settle:
+// one contract, two targets, one answer.
+package erasedtest;
+
+import "erased.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "example.com/erasedtest/oas";
+
+service HolderService {
+  rpc Add(HolderAddRequest) returns (Holder);
+  rpc Get(HolderGetRequest) returns (Holder);
+  rpc Patch(HolderPatchRequest) returns (Holder);
+  rpc Erase(HolderRef) returns (google.protobuf.Empty);
+}
+
+message HolderAddRequest {
+  bytes id = 1;
+  string alias = 4;
+}
+
+message HolderRef {
+  oneof key {
+    bytes id = 1;
+    string alias = 4;
+  }
+}
+
+message HolderSelect {
+  bool all = 1;
+  bool alias = 4;
+}
+
+message HolderGetRequest {
+  HolderRef ref = 1;
+  HolderSelect select = 2;
+}
+
+message HolderPatchRequest {
+  HolderRef ref = 1;
+  string alias = 7;
+}
+
+service CredentialService {
+  rpc Add(CredentialAddRequest) returns (Credential);
+  rpc Get(CredentialGetRequest) returns (Credential);
+  rpc Patch(CredentialPatchRequest) returns (Credential);
+  rpc Erase(CredentialRef) returns (google.protobuf.Empty);
+}
+
+message CredentialAddRequest {
+  bytes id = 1;
+  HolderRef holder = 2;
+  string username = 4;
+  string secret = 5;
+  string note = 6;
+  google.protobuf.Timestamp date_erased = 15;
+}
+
+message CredentialRef {
+  oneof key {
+    bytes id = 1;
+    HolderRef holder = 2;
+    string username = 4;
+  }
+}
+
+message CredentialSelect {
+  bool all = 1;
+  HolderSelect holder = 2;
+  bool username = 4;
+  bool secret = 5;
+  bool note = 6;
+  bool date_updated = 14;
+  bool date_erased = 15;
+}
+
+message CredentialGetRequest {
+  CredentialRef ref = 1;
+  CredentialSelect select = 2;
+}
+
+message CredentialPatchRequest {
+  CredentialRef ref = 1;
+  HolderRef holder = 3;
+  string username = 7;
+  string note = 11;
+  bool note_null = 12;
+  google.protobuf.Timestamp date_updated = 27;
+  bool date_updated_force = 28;
+  google.protobuf.Timestamp date_erased = 29;
+  bool date_erased_null = 30;
+}

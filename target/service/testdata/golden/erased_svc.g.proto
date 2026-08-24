@@ -9,6 +9,8 @@ import "erased.proto";
 import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 
+option go_package = "example.com/erasedtest/oas";
+
 service HolderService {
 	// Add creates a new Holder
 	rpc Add(HolderAddRequest) returns (Holder);
