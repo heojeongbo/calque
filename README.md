@@ -5,14 +5,28 @@ target language and more than one storage backend, from one configuration.
 
 It is a protoc plugin. buf runs it; you do not.
 
+In a repository with a go.mod, pin it as a [tool](https://go.dev/doc/modules/managing-dependencies#tools)
+— one recorded version, upgraded like any other dependency:
+
+```sh
+go get -tool github.com/heojeongbo/calque@v0.7.0
+```
+
 ```yaml
 # buf.gen.yaml
 version: v2
 plugins:
-  - local: [go, run, github.com/heojeongbo/calque@latest]
+  - local: [go, tool, github.com/heojeongbo/calque]
     out: gen
     opt: [config=calque.yaml]
 ```
+
+In a repository with no go.mod, run it pinned —
+`local: [go, run, github.com/heojeongbo/calque@v0.7.0]` — never `@latest`: a
+generator whose version nothing records produces trees two machines cannot
+agree on, which is the argument [versioning](docs/versioning.md) makes at
+length. Either way the machine needs Go 1.26.3 or newer, calque's deliberate
+toolchain floor.
 
 ```yaml
 # calque.yaml

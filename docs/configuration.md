@@ -183,7 +183,7 @@ calque.yaml: nothing understands "dexei"
 
 ```yaml
 plugins:
-  - local: [go, run, github.com/heojeongbo/calque@latest]
+  - local: [go, tool, github.com/heojeongbo/calque]
     out: gen
     opt: [config=calque.yaml, quiet=true]
 ```

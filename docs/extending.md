@@ -316,16 +316,20 @@ runs gofmt — appropriate there, because gofmt output *is* the specific bytes.
 
 Point the golden tests at your target. `target/ts/golden_test.go` compiles
 `testdata/proto/valid/*.proto` in process and compares against committed output;
-`UPDATE_GOLDEN=1 go test ./...` rewrites it.
+`UPDATE_GOLDEN=1 go test ./target/...` rewrites it.
 
 There is no constructor for a `Generator`, on purpose: a target's test builds a
 registry with one entry and calls `gen.Run`, the same way a build does.
 
 ```go
-s, files, err := protoc.ParseFiles(req)
+s, files, err := ormcompat.ParseFiles(req)
 out, err := gen.Run(s, cfg, gen.NewRegistry().Target(mylang.New()).Backend(mystore.New()),
 	gen.WithDescriptors(req, files))
 ```
+
+The `req` is a `CodeGeneratorRequest`; calque's own tests compile one in
+process with `internal/protoc`, which an out-of-tree target cannot import —
+until that harness is exported, bring a request from `buf build -o` or protoc.
 
 Handing a target a `Generator` you assembled yourself would skip resolution,
 configuration and the unclaimed-section check — which is to say it would test

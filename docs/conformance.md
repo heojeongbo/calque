@@ -174,8 +174,10 @@ UPDATE so it is atomic without a transaction, and distinguishes "gone" from
 "someone got there first" with two error codes. On the TypeScript side
 `_reconcile` returns an outcome the caller can act on as of runtime v0.2.0 —
 the comparison and the write are in one transaction, so the answer is not stale
-by the time it is returned. `query.Plan.Guard` carries the same compare in the
-neutral IR, and is not yet read by either target.
+by the time it is returned. The plan AST that carried the same compare in the
+neutral IR was deleted with the rest of its unread siblings (see item 2); when
+the operations layer is rebuilt with the target that consumes it, the guard
+rides in it.
 
 ## 6. Edges — reference, not copy
 

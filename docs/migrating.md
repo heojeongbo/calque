@@ -55,6 +55,13 @@ anyone performs.
 
 ## Stage 1: the swap
 
+The `go tool` form reads its pin from go.mod, so record one first — the version
+is then upgraded like any other dependency, and never floats:
+
+```sh
+go get -tool github.com/heojeongbo/calque@v0.7.0
+```
+
 ### TypeScript
 
 ```yaml
@@ -63,7 +70,7 @@ anyone performs.
     out: src
 
 # after
-  - local: [go, run, github.com/heojeongbo/calque@latest]
+  - local: [go, tool, github.com/heojeongbo/calque]
     out: src
     opt: [config=calque.yaml]
 ```
@@ -98,7 +105,7 @@ change into the swap makes the diff unreadable.
 ### Go
 
 ```yaml
-  - local: [go, run, github.com/heojeongbo/calque@latest]
+  - local: [go, tool, github.com/heojeongbo/calque]
     out: gen
     opt: [config=calque.yaml, module=example.com/app, default_api_level=API_OPAQUE]
 ```
@@ -133,7 +140,7 @@ the contract, and once on everything generated from it.
 ```yaml
 plugins:
 -  - local: [go, tool, github.com/protobuf-orm/protoc-gen-orm-service]
-+  - local: [go, run, github.com/heojeongbo/calque@latest]
++  - local: [go, tool, github.com/heojeongbo/calque]
      out: ./proto.svc
 +    opt: [config=calque.yaml]
 ```

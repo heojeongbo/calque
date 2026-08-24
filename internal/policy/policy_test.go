@@ -295,3 +295,39 @@ func TestCliStaysInCmd(t *testing.T) {
 			"go.mod. gen, schema, config, ormcompat and the targets are the documented\n"+
 			"extension surface and stay on the standard library and protobuf.")
 }
+
+// TestDocsPinTheirCalque refuses `calque@latest` in any committed markdown.
+//
+// The docs said it in six places while the only real deployment pinned a
+// version -- and a floating generator produces trees two machines cannot
+// agree on, which is docs/versioning.md's own argument. An example either
+// uses the go.mod `tool` form, whose pin is recorded, or names a version.
+func TestDocsPinTheirCalque(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	require.NoError(t, err)
+
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if d.Name() == ".git" || d.Name() == "node_modules" {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".md") {
+			return nil
+		}
+
+		src, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return readErr
+		}
+		rel, _ := filepath.Rel(root, path)
+		require.NotContains(t, string(src), "calque@latest",
+			"%s wires calque at a floating version; pin one, or use the go.mod tool form", rel)
+		return nil
+	})
+	require.NoError(t, err)
+}
