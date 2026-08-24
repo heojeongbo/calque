@@ -1,0 +1,75 @@
+# CI is docs/development.md, encoded. Every job below is a command that page
+# already prescribes; a gate that exists only here and not there is a gate a
+# local checkout cannot rehearse, so do not add one without adding it there.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          # go.mod is deliberately the oldest toolchain that works; reading it
+          # here keeps the floor from drifting upward unnoticed.
+          go-version-file: go.mod
+      - run: go test ./...
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+
+  # Output that moved *and* a golden somebody regenerated is the case
+  # `go test` alone cannot catch.
+  golden-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: UPDATE_GOLDEN=1 go test ./target/...
+      - run: git diff --exit-code
+
+  # Nothing under test may read the machine it runs on: calque takes settings
+  # from CALQUE_*, and a test that inherited them would pass or fail depending
+  # on whose shell it was.
+  env-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: env CALQUE_TS_HEADER=x CALQUE_DEXIE_COMPAT=none go test ./...
+
+  ts:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        # No version here: it reads packageManager from ts/package.json, the
+        # same pin a local checkout uses.
+        with:
+          package_json_file: ts/package.json
+      - uses: actions/setup-node@v4
+        with:
+          # The runtime packages declare node >=20; testing on the floor is
+          # what keeps the declaration honest.
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: ts/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm check
