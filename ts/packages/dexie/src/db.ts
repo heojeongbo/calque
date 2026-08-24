@@ -167,10 +167,25 @@ export class TableBase<Desc extends DescMessage = DescMessage> {
 	 * existing row, and quietly inserting instead would be a different
 	 * operation wearing its name.
 	 */
+	/**
+	 * _checkQuery refuses a query with an undefined component: it means an
+	 * encoder upstream rejected the input — a malformed uuid answers
+	 * undefined — and Dexie's own answer to one is a raw DataError from
+	 * where(), which names neither the path nor the caller's mistake.
+	 */
+	private _checkQuery(q: Record<string, unknown>): void {
+		for (const [path, want] of Object.entries(q)) {
+			if (want === undefined) {
+				throw this._err(`invalid ${path}`, Code.InvalidArgument);
+			}
+		}
+	}
+
 	async _update(
 		by: Key | Record<string, unknown>,
 		fn: (v: V_<Desc>) => V_<Desc>,
 	): Promise<V_<Desc>> {
+		if (typeof by === "object") this._checkQuery(by as Record<string, unknown>);
 		return this._db.transaction("rw", this._table, async () => {
 			const u =
 				typeof by === "object"
@@ -191,6 +206,7 @@ export class TableBase<Desc extends DescMessage = DescMessage> {
 	 */
 	async _delete(by: Key | Record<string, unknown>): Promise<void> {
 		if (typeof by === "object") {
+			this._checkQuery(by as Record<string, unknown>);
 			const n = await this._table.where(by as Record<string, Key>).delete();
 			if (n === 0) throw this._err("not found", Code.NotFound);
 			return;

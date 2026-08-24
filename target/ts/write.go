@@ -81,21 +81,25 @@ func stampsClock(set query.Set, w writable) bool {
 }
 
 // emitBy writes the private resolver patch and erase share: a Ref's oneof arm
-// to what the store finds a row by. The arms are the read plans' -- the same
-// candidate keys, resolved the same way -- rendered in the write methods'
-// style rather than get's frozen one.
-func (t *Target) emitBy(f *tsw.File, b StoreBackend, e *entity, name string, set query.Set) error {
+// to what the store finds a row by, one arm per candidate key, rendered in the
+// write methods' style rather than get's frozen one.
+func (t *Target) emitBy(f *tsw.File, b StoreBackend, e *entity, name string) error {
 	def := e.def
 	key := def.Key()
 
 	f.P("\t_by(key: NonNullable<MessageInitShape<typeof ", name, `RefSchema>["`, e.keyProp, `"]>): Key | Record<string, unknown> {`)
 	f.P("\t\tswitch(key.case) {")
 
-	for _, p := range readPlans(set) {
-		elem, err := planElem(def, p)
-		if err != nil {
-			return err
+	// The arms are the candidate keys themselves, not the read plans: a row
+	// is named the same way whether the schema declares get or not, and a
+	// patch on a get-less entity still has to resolve its Ref.
+	elems := []schema.Elem{schema.Elem(key)}
+	for _, cand := range def.Keys() {
+		if cand != schema.Elem(key) {
+			elems = append(elems, cand)
 		}
+	}
+	for _, elem := range elems {
 		label, ok := caseLabel(e.ref, elem)
 		if !ok {
 			label = defaultLabel(elem)
@@ -204,6 +208,13 @@ func (v *byCaseVisitor) VisitIndex(idx *schema.Index) (struct{}, error) {
 
 // emitAdd renders the insert plan: one value read per Arg, one write per
 // Assign, the key generated when the caller sent none.
+//
+// The request is normalized through create() first, and presence is asked
+// with isFieldSet rather than an undefined test: on a *created* message,
+// edition-2023 explicit presence puts every unset scalar's zero value on the
+// prototype chain, so `req.x !== undefined` answers true for fields the
+// caller never sent. A plain init object and a created message both pass
+// through create() into the one shape isFieldSet answers for.
 func (t *Target) emitAdd(f *tsw.File, e *entity, name string, set query.Set) error {
 	plan, ok := set.Plan("add")
 	if !ok {
@@ -211,8 +222,10 @@ func (t *Target) emitAdd(f *tsw.File, e *entity, name string, set query.Set) err
 	}
 	def := e.def
 	key := def.Key()
+	reqSchema := name + "AddRequestSchema"
 
-	f.P("\tasync add(req: MessageInitShape<typeof ", name, "AddRequestSchema>): Promise<", name, "> {")
+	f.P("\tasync add(req: MessageInitShape<typeof ", reqSchema, ">): Promise<", name, "> {")
+	f.P("\t\treq = create(", reqSchema, ", req);")
 	f.P("\t\tconst w: Record<string, unknown> = {};")
 
 	for _, a := range plan.Set {
@@ -226,16 +239,16 @@ func (t *Target) emitAdd(f *tsw.File, e *entity, name string, set query.Set) err
 				// A caller that sent no key gets one made here -- v4, matching
 				// the Go target's choice, so the two sides mint the same kind
 				// of name.
-				f.P("\t\tw.", arg.Name, " = req.", arg.Name, " !== undefined ? req.", arg.Name, " : uuid.str_u8(crypto.randomUUID());")
+				f.P("\t\tw.", arg.Name, " = isFieldSet(req, ", reqSchema, ".field.", arg.Name, ") ? req.", arg.Name, " : uuid.str_u8(crypto.randomUUID());")
 				continue
 			}
 			if edge, isEdge := a.Prop.(*schema.Edge); isEdge {
-				if err := t.emitEdgeInit(f, e, edge, arg.Name); err != nil {
+				if err := t.emitEdgeInit(f, e, edge, arg, reqSchema); err != nil {
 					return err
 				}
 				continue
 			}
-			f.P("\t\tif(req.", arg.Name, " !== undefined) w.", arg.Name, " = req.", arg.Name, ";")
+			f.P("\t\tif(isFieldSet(req, ", reqSchema, ".field.", arg.Name, ")) w.", arg.Name, " = req.", arg.Name, ";")
 		}
 	}
 
@@ -250,15 +263,25 @@ func (t *Target) emitAdd(f *tsw.File, e *entity, name string, set query.Set) err
 // the edge's name, which is the reference an edge is stored as. Only the
 // primary-key arm resolves -- naming a row by anything else here would mean a
 // lookup inside a write, which is a different operation.
-func (t *Target) emitEdgeInit(f *tsw.File, e *entity, edge *schema.Edge, argName string) error {
+//
+// A required edge that was not sent is refused with InvalidArgument, which is
+// the Go target's answer to the same request; skipping it would insert a row
+// whose relation quietly does not exist.
+func (t *Target) emitEdgeInit(f *tsw.File, e *entity, edge *schema.Edge, arg query.Arg, reqSchema string) error {
 	tk := targetKey(edge)
 	if tk == nil {
 		return fmt.Errorf("ts: %s points at an entity with no key", edge.Name())
 	}
 	tp := e.targetKeyProp(edge)
-	f.P("\t\tif(req.", argName, " !== undefined) {")
-	f.P("\t\t\tif(req.", argName, "?.", tp, `?.case !== "`, tk.Names().Value, `") throw this._err("`, argName, `: only a primary-key ref is supported", Code.Unimplemented);`)
-	f.P("\t\t\tw.", argName, " = { ", tk.Names().Value, ": req.", argName, ".", tp, ".value };")
+	if !arg.Optional {
+		f.P("\t\tif(!isFieldSet(req, ", reqSchema, ".field.", arg.Name, `)) throw this._err("`, arg.Name, ` required", Code.InvalidArgument);`)
+		f.P("\t\tif(req.", arg.Name, "?.", tp, `?.case !== "`, tk.Names().Value, `") throw this._err("`, arg.Name, `: only a primary-key ref is supported", Code.Unimplemented);`)
+		f.P("\t\tw.", arg.Name, " = { ", tk.Names().Value, ": req.", arg.Name, ".", tp, ".value };")
+		return nil
+	}
+	f.P("\t\tif(isFieldSet(req, ", reqSchema, ".field.", arg.Name, ")) {")
+	f.P("\t\t\tif(req.", arg.Name, "?.", tp, `?.case !== "`, tk.Names().Value, `") throw this._err("`, arg.Name, `: only a primary-key ref is supported", Code.Unimplemented);`)
+	f.P("\t\t\tw.", arg.Name, " = { ", tk.Names().Value, ": req.", arg.Name, ".", tp, ".value };")
 	f.P("\t\t}")
 	return nil
 }
@@ -266,13 +289,22 @@ func (t *Target) emitEdgeInit(f *tsw.File, e *entity, edge *schema.Edge, argName
 // emitPatch renders the update plan: the row named by the request's Ref, the
 // guard held inside the write, one conditional assign per Arg, and the null
 // companions that let a caller clear rather than zero.
+//
+// The request normalizes through create() and presence is isFieldSet, for the
+// same prototype-chain reason add's docs give. The assigns build a fresh init
+// from a spread of the hydrated value rather than mutating it: create() hands
+// back anything that already carries the schema's $typeName unchanged, so a
+// mutated message would smuggle a plain-object edge past it and die later in
+// clone() with an error naming nobody's actual mistake.
 func (t *Target) emitPatch(f *tsw.File, e *entity, name string, set query.Set) error {
 	plan, ok := set.Plan("patch")
 	if !ok {
 		return nil
 	}
+	reqSchema := name + "PatchRequestSchema"
 
-	f.P("\tasync patch(req: MessageInitShape<typeof ", name, "PatchRequestSchema>): Promise<", name, "> {")
+	f.P("\tasync patch(req: MessageInitShape<typeof ", reqSchema, ">): Promise<", name, "> {")
+	f.P("\t\treq = create(", reqSchema, ", req);")
 	f.P("\t\tconst key = req.ref?.", e.keyProp, ";")
 	f.P(`		if(key === undefined) throw this._err("key undefined", Code.InvalidArgument);`)
 	f.P("\t\treturn this._update(this._by(key), u => {")
@@ -281,15 +313,16 @@ func (t *Target) emitPatch(f *tsw.File, e *entity, name string, set query.Set) e
 		force := plan.Args[*g.Force].Name
 		version := plan.Args[g.Arg].Name
 		f.P("\t\t\tif(!req.", force, ") {")
-		f.P("\t\t\t\tif(req.", version, ` === undefined) throw this._err("`, version, ` undefined", Code.InvalidArgument);`)
+		f.P("\t\t\t\tif(!isFieldSet(req, ", reqSchema, ".field.", version, `)) throw this._err("`, version, ` undefined", Code.InvalidArgument);`)
 		f.P("\t\t\t\tif(this._compare(u, req as unknown as EntityOf<Desc>) !== 0) throw this._err(\"version mismatch\", Code.FailedPrecondition);")
 		f.P("\t\t\t}")
 	}
-	f.P("\t\t\tconst w = u as unknown as Record<string, unknown>;")
+	f.P("\t\t\tconst w = { ...u } as Record<string, unknown>;")
+	f.P("\t\t\tdelete w.$typeName;")
+	f.P("\t\t\tdelete w.$unknown;")
 
-	// Clear companions run before their prop's own assign is decided, the way
-	// the plan orders them: prop assign first, clear second, and the emitted
-	// if/else keeps the two from both applying.
+	// A prop's clear companion renders beside its own assign, as if/else, so
+	// the two can never both apply.
 	cleared := map[string]string{}
 	for _, a := range plan.Set {
 		if a.Clear {
@@ -305,24 +338,30 @@ func (t *Target) emitPatch(f *tsw.File, e *entity, name string, set query.Set) e
 			// Rendered beside its prop's assign below.
 		case a.Arg != nil:
 			arg := plan.Args[*a.Arg]
+			null, nullable := cleared[string(a.Prop.Names().Value)]
 			if edge, isEdge := a.Prop.(*schema.Edge); isEdge {
 				tk := targetKey(edge)
 				if tk == nil {
 					return fmt.Errorf("ts: %s points at an entity with no key", edge.Name())
 				}
 				tp := e.targetKeyProp(edge)
-				f.P("\t\t\tif(req.", arg.Name, " !== undefined) {")
+				if nullable {
+					f.P("\t\t\tif(req.", null, ") w.", a.Prop.Names().Value, " = undefined;")
+					f.P("\t\t\telse if(isFieldSet(req, ", reqSchema, ".field.", arg.Name, ")) {")
+				} else {
+					f.P("\t\t\tif(isFieldSet(req, ", reqSchema, ".field.", arg.Name, ")) {")
+				}
 				f.P("\t\t\t\tif(req.", arg.Name, "?.", tp, `?.case !== "`, tk.Names().Value, `") throw this._err("`, arg.Name, `: only a primary-key ref is supported", Code.Unimplemented);`)
 				f.P("\t\t\t\tw.", arg.Name, " = { ", tk.Names().Value, ": req.", arg.Name, ".", tp, ".value };")
 				f.P("\t\t\t}")
 				continue
 			}
-			if null, isNullable := cleared[string(a.Prop.Names().Value)]; isNullable {
+			if nullable {
 				f.P("\t\t\tif(req.", null, ") w.", a.Prop.Names().Value, " = undefined;")
-				f.P("\t\t\telse if(req.", arg.Name, " !== undefined) w.", a.Prop.Names().Value, " = req.", arg.Name, ";")
+				f.P("\t\t\telse if(isFieldSet(req, ", reqSchema, ".field.", arg.Name, ")) w.", a.Prop.Names().Value, " = req.", arg.Name, ";")
 				continue
 			}
-			f.P("\t\t\tif(req.", arg.Name, " !== undefined) w.", a.Prop.Names().Value, " = req.", arg.Name, ";")
+			f.P("\t\t\tif(isFieldSet(req, ", reqSchema, ".field.", arg.Name, ")) w.", a.Prop.Names().Value, " = req.", arg.Name, ";")
 		}
 	}
 
@@ -340,14 +379,18 @@ func (t *Target) emitErase(f *tsw.File, e *entity, name string, set query.Set) e
 	if !ok {
 		return nil
 	}
+	reqSchema := name + "RefSchema"
 
-	f.P("\tasync erase(req: MessageInitShape<typeof ", name, "RefSchema>): Promise<Empty> {")
+	f.P("\tasync erase(req: MessageInitShape<typeof ", reqSchema, ">): Promise<Empty> {")
+	f.P("\t\treq = create(", reqSchema, ", req);")
 	f.P("\t\tconst key = req.", e.keyProp, ";")
 	f.P(`		if(key === undefined) throw this._err("key undefined", Code.InvalidArgument);`)
 
 	if plan.Op == query.OpErase {
 		f.P("\t\tawait this._update(this._by(key), u => {")
-		f.P("\t\t\tconst w = u as unknown as Record<string, unknown>;")
+		f.P("\t\t\tconst w = { ...u } as Record<string, unknown>;")
+		f.P("\t\t\tdelete w.$typeName;")
+		f.P("\t\t\tdelete w.$unknown;")
 		for _, a := range plan.Set {
 			f.P("\t\t\tw.", a.Prop.Names().Value, " = timestampFromDate(new Date());")
 		}

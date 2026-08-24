@@ -37,11 +37,16 @@ func (t *Target) emitEntity(g *gen.Generator, b StoreBackend, e *entity, runtime
 	f.P(t.opts.Header)
 	f.P()
 
+	hasWrites := w.add || w.patch || w.erase
+
 	// The first import group ends each line in a semicolon and the second does
 	// not. That is what the predecessor emits, and the diff is byte-for-byte;
-	// the wkt line is calque's own, for the tables whose writes stamp a clock
-	// or answer Empty.
-	f.P(`import { create, type MessageInitShape } from "@bufbuild/protobuf";`)
+	// the wkt line and isFieldSet are calque's own, for the tables that write.
+	if hasWrites {
+		f.P(`import { create, isFieldSet, type MessageInitShape } from "@bufbuild/protobuf";`)
+	} else {
+		f.P(`import { create, type MessageInitShape } from "@bufbuild/protobuf";`)
+	}
 	if wkt := wktImports(set, w); wkt != "" {
 		f.P(`import { `, wkt, ` } from "@bufbuild/protobuf/wkt";`)
 	}
@@ -52,7 +57,13 @@ func (t *Target) emitEntity(g *gen.Generator, b StoreBackend, e *entity, runtime
 	f.P(`import type { `, name, `ServiceClient } from "./client.g`, t.opts.ImportExtension, `"`)
 	f.P(`import { type `, name, `, `, desc, ` } from "./`, e.module(), t.opts.ImportExtension, `"`)
 	if svc := svcImports(name, set, w); svc != "" {
-		f.P(`import type { `, svc, ` } from "./`, e.serviceModule(), t.opts.ImportExtension, `"`)
+		// A value import once anything writes: create() and isFieldSet read
+		// the schemas at run time, where get alone only names their types.
+		kind := "import type { "
+		if hasWrites {
+			kind = "import { "
+		}
+		f.P(kind, svc, ` } from "./`, e.serviceModule(), t.opts.ImportExtension, `"`)
 	}
 	f.P()
 
@@ -84,7 +95,7 @@ func (t *Target) emitEntity(g *gen.Generator, b StoreBackend, e *entity, runtime
 
 	if w.patch || w.erase {
 		f.P()
-		if err := t.emitBy(f, b, e, name, set); err != nil {
+		if err := t.emitBy(f, b, e, name); err != nil {
 			return nil, err
 		}
 	}

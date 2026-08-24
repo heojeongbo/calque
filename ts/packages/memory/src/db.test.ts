@@ -197,6 +197,11 @@ describe("TableBase over the memory store", () => {
 		await expect(
 			rows.bySlug("first", undefined as unknown as string),
 		).rejects.toMatchObject({ code: Code.InvalidArgument });
+		// The same guard holds on the write paths, where matching an absent
+		// path would modify an arbitrary row rather than misread one.
+		await expect(rows.removeBy({ alias: undefined })).rejects.toMatchObject({
+			code: Code.InvalidArgument,
+		});
 	});
 
 	it("accepts the as-const schema literal the generator emits", () => {

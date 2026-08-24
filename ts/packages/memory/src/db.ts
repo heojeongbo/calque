@@ -276,19 +276,24 @@ export class TableBase<Desc extends DescMessage = DescMessage> {
 	}
 
 	/**
-	 * _find reads one row by a query object keyed with store paths.
-	 *
-	 * An undefined component is refused rather than matched: it means an
-	 * encoder upstream rejected the value — a malformed uuid answers
-	 * undefined — and a query that treated it as "path is absent" would
-	 * return an arbitrary row instead of the error the caller needs.
+	 * _checkQuery refuses a query with an undefined component, on every path
+	 * that takes one — a read, an update, a delete. An undefined value means
+	 * an encoder upstream rejected the input — a malformed uuid answers
+	 * undefined — and matching it against absent paths would return, or
+	 * worse write to, an arbitrary row instead of the error the caller
+	 * needs.
 	 */
-	async _find(q: Record<string, unknown>): Promise<V_<Desc>> {
+	private _checkQuery(q: Record<string, unknown>): void {
 		for (const [path, want] of Object.entries(q)) {
 			if (want === undefined) {
 				throw this._err(`invalid ${path}`, Code.InvalidArgument);
 			}
 		}
+	}
+
+	/** _find reads one row by a query object keyed with store paths. */
+	async _find(q: Record<string, unknown>): Promise<V_<Desc>> {
+		this._checkQuery(q);
 		const row = this._table.find(q);
 		if (row === undefined) throw this._err("not found", Code.NotFound);
 		return this._hydrate(row);
@@ -342,6 +347,7 @@ export class TableBase<Desc extends DescMessage = DescMessage> {
 		by: Key | Record<string, unknown>,
 		fn: (v: V_<Desc>) => V_<Desc>,
 	): Promise<V_<Desc>> {
+		if (typeof by === "object") this._checkQuery(by as Record<string, unknown>);
 		return this._db._tx(() => {
 			const row =
 				typeof by === "object"
@@ -361,6 +367,7 @@ export class TableBase<Desc extends DescMessage = DescMessage> {
 	 * telling them beats succeeding at nothing.
 	 */
 	async _delete(by: Key | Record<string, unknown>): Promise<void> {
+		if (typeof by === "object") this._checkQuery(by as Record<string, unknown>);
 		return this._db._tx(() => {
 			const gone =
 				typeof by === "object"

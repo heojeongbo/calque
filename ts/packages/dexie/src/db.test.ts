@@ -153,6 +153,15 @@ describe("TableBase over a real IndexedDB", () => {
 		await expect(rows.read("b")).rejects.toThrow(/not found/);
 	});
 
+	it("refuses a query with an undefined component", async () => {
+		// An undefined value means an encoder upstream rejected the input;
+		// Dexie's own answer would be a raw DataError naming nobody's mistake.
+		await rows.put(row("a", "first", 1));
+		await expect(rows.removeBy({ name: undefined })).rejects.toThrow(
+			/invalid name/,
+		);
+	});
+
 	// Equal versions are not newer, so the write is declined. Otherwise two
 	// writers at the same version would each overwrite the other and the last
 	// one to arrive would win, which is the thing a version field exists to
