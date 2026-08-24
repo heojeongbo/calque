@@ -1,0 +1,6 @@
+apptest/oas/ent/apptest.g.go
+apptest/oas/query.g.go
+apptest/oas/schema/apptest.go
+apptest/oas/server/bare/apptest.g.go
+apptest/oas/server/bare/store.g.go
+apptest/oas/store.g.go

@@ -1,0 +1,3 @@
+apptest_svc.g.proto
+erased_svc.g.proto
+naming_svc.g.proto

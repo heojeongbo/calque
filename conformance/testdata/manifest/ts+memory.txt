@@ -1,0 +1,11 @@
+apptest/client.g.ts
+apptest/db.g.ts
+apptest/tenant.db.g.ts
+apptest/user.db.g.ts
+erasedtest/client.g.ts
+erasedtest/credential.db.g.ts
+erasedtest/db.g.ts
+erasedtest/holder.db.g.ts
+namingtest/client.g.ts
+namingtest/db.g.ts
+namingtest/device.db.g.ts

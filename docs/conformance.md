@@ -223,15 +223,18 @@ every backend.
 
 Items 1–7 become executable checks that any target/backend pair must pass:
 
-| check | asserts |
-|---|---|
-| coverage | every `Schema.Sources()` entity is emitted by every configured target |
-| operations | every declared RPC has a plan, and every plan is emitted |
-| uniqueness | a constraint the backend cannot hold is refused at generate time |
-| names | a store path and a value path are never interchanged |
-| locking | a stale write is refused, and the caller is told |
-| edges | an edge round-trips as a reference; an absent optional edge does not throw |
-| keys | a key round-trips byte-identically; a malformed key is rejected |
+| check | asserts | status |
+|---|---|---|
+| coverage | every `Schema.Sources()` entity is emitted by every configured target | `conformance.Run`, per-pair manifest |
+| operations | every declared RPC has a plan, and every plan is emitted | defined in `conformance.Run`; skips by name until the operations layer exists |
+| uniqueness | a constraint the backend cannot hold is refused at generate time | `conformance` tests, through the memory backend's `deny` |
+| names | a store path and a value path are never interchanged | `conformance` tests, static half; the runtime half arrives with the ts harness |
+| locking | a stale write is refused, and the caller is told | each runtime package's tests, today |
+| edges | an edge round-trips as a reference; an absent optional edge does not throw | open — the ts harness item |
+| keys | a key round-trips byte-identically; a malformed key is rejected | codec agreement in `conformance` tests; rejection in the runtime packages |
 
-The suite is written once against the contract and run against every backend,
-which is what makes a second backend cheap and a second language honest.
+The suite is written once against the contract and run against every backend —
+`conformance.Run(t, Pair{...})` over the shared corpus, which a fork points its
+own registry at — and that is what makes a second backend cheap and a second
+language honest. The [memory backend](../backend/memory) is the reference
+store the runtime halves run against.
