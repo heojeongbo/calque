@@ -320,12 +320,116 @@ func (b0 RpcErase_builder) Build() *RpcErase {
 	return m0
 }
 
+// RpcList declares the list operation: read the rows the filters match.
+//
+// It is calque's addition to the vocabulary. Upstream stops at erase, and its
+// numbering is frozen here as a subset -- see ormopt's drift tests, which hold
+// the vendored copy to upstream's shape plus exactly the additions they name.
+// `crud` does not enable it: which entities are listable is an API decision a
+// schema states one entity at a time, and a word that appeared on fourteen
+// entities the moment it existed would be a wire change nobody reviewed.
+type RpcList struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Disabled    bool                   `protobuf:"varint,1,opt,name=disabled"`
+	xxx_hidden_Filters     *[]*Ref                `protobuf:"bytes,2,rep,name=filters"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *RpcList) Reset() {
+	*x = RpcList{}
+	mi := &file_calque_orm_rpc_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RpcList) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RpcList) ProtoMessage() {}
+
+func (x *RpcList) ProtoReflect() protoreflect.Message {
+	mi := &file_calque_orm_rpc_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *RpcList) GetDisabled() bool {
+	if x != nil {
+		return x.xxx_hidden_Disabled
+	}
+	return false
+}
+
+func (x *RpcList) GetFilters() []*Ref {
+	if x != nil {
+		if x.xxx_hidden_Filters != nil {
+			return *x.xxx_hidden_Filters
+		}
+	}
+	return nil
+}
+
+func (x *RpcList) SetDisabled(v bool) {
+	x.xxx_hidden_Disabled = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *RpcList) SetFilters(v []*Ref) {
+	x.xxx_hidden_Filters = &v
+}
+
+func (x *RpcList) HasDisabled() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *RpcList) ClearDisabled() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Disabled = false
+}
+
+type RpcList_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Disabled *bool
+	// The edges exposed as filter arms beyond the always-present ref, each
+	// named by both name and number -- the same contract Index.refs holds, so a
+	// rename breaks the declaration loudly instead of filtering by whatever
+	// took the name. Explicit rather than "every edge": which relations a
+	// listing narrows by is part of the API, not an inference.
+	Filters []*Ref
+}
+
+func (b0 RpcList_builder) Build() *RpcList {
+	m0 := &RpcList{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Disabled != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Disabled = *b.Disabled
+	}
+	x.xxx_hidden_Filters = &b.Filters
+	return m0
+}
+
 var File_calque_orm_rpc_proto protoreflect.FileDescriptor
 
 const file_calque_orm_rpc_proto_rawDesc = "" +
 	"\n" +
 	"\x14calque/orm/rpc.proto\x12\n" +
-	"calque.orm\"$\n" +
+	"calque.orm\x1a\x14calque/orm/ref.proto\"$\n" +
 	"\x06RpcAdd\x12\x1a\n" +
 	"\bdisabled\x18\x01 \x01(\bR\bdisabled\"$\n" +
 	"\x06RpcGet\x12\x1a\n" +
@@ -333,21 +437,27 @@ const file_calque_orm_rpc_proto_rawDesc = "" +
 	"\bRpcPatch\x12\x1a\n" +
 	"\bdisabled\x18\x01 \x01(\bR\bdisabled\"&\n" +
 	"\bRpcErase\x12\x1a\n" +
-	"\bdisabled\x18\x01 \x01(\bR\bdisabledB%Z#github.com/heojeongbo/calque/ormoptb\beditionsp\xe8\a"
+	"\bdisabled\x18\x01 \x01(\bR\bdisabled\"\\\n" +
+	"\aRpcList\x12\x1a\n" +
+	"\bdisabled\x18\x01 \x01(\bR\bdisabled\x12)\n" +
+	"\afilters\x18\x02 \x03(\v2\x0f.calque.orm.RefR\afiltersJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05B%Z#github.com/heojeongbo/calque/ormoptb\beditionsp\xe8\a"
 
-var file_calque_orm_rpc_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_calque_orm_rpc_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_calque_orm_rpc_proto_goTypes = []any{
 	(*RpcAdd)(nil),   // 0: calque.orm.RpcAdd
 	(*RpcGet)(nil),   // 1: calque.orm.RpcGet
 	(*RpcPatch)(nil), // 2: calque.orm.RpcPatch
 	(*RpcErase)(nil), // 3: calque.orm.RpcErase
+	(*RpcList)(nil),  // 4: calque.orm.RpcList
+	(*Ref)(nil),      // 5: calque.orm.Ref
 }
 var file_calque_orm_rpc_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	5, // 0: calque.orm.RpcList.filters:type_name -> calque.orm.Ref
+	1, // [1:1] is the sub-list for method output_type
+	1, // [1:1] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_calque_orm_rpc_proto_init() }
@@ -355,13 +465,14 @@ func file_calque_orm_rpc_proto_init() {
 	if File_calque_orm_rpc_proto != nil {
 		return
 	}
+	file_calque_orm_ref_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_calque_orm_rpc_proto_rawDesc), len(file_calque_orm_rpc_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

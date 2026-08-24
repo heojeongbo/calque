@@ -19,6 +19,11 @@ message RpcOptions {
   RpcGet get = 17;
   RpcPatch patch = 18;
   RpcErase erase = 19;
+
+  // 20 is calque's, not upstream's. The drift tests hold this number against
+  // a future upstream release claiming it, so a collision is a loud test
+  // failure rather than an annotation silently meaning two things.
+  RpcList list = 20;
 }
 
 message MessageOptions {

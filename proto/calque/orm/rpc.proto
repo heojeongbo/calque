@@ -2,6 +2,8 @@ edition = "2023";
 
 package calque.orm;
 
+import "calque/orm/ref.proto";
+
 option go_package = "github.com/heojeongbo/calque/ormopt";
 
 message RpcAdd {
@@ -18,4 +20,28 @@ message RpcPatch {
 
 message RpcErase {
   bool disabled = 1;
+}
+
+// RpcList declares the list operation: read the rows the filters match.
+//
+// It is calque's addition to the vocabulary. Upstream stops at erase, and its
+// numbering is frozen here as a subset -- see ormopt's drift tests, which hold
+// the vendored copy to upstream's shape plus exactly the additions they name.
+// `crud` does not enable it: which entities are listable is an API decision a
+// schema states one entity at a time, and a word that appeared on fourteen
+// entities the moment it existed would be a wire change nobody reviewed.
+message RpcList {
+  bool disabled = 1;
+
+  // The edges exposed as filter arms beyond the always-present ref, each
+  // named by both name and number -- the same contract Index.refs holds, so a
+  // rename breaks the declaration loudly instead of filtering by whatever
+  // took the name. Explicit rather than "every edge": which relations a
+  // listing narrows by is part of the API, not an inference.
+  repeated Ref filters = 2;
+
+  // 3 is reserved for paging and 4 for ordering. Each lands with the consumer
+  // that needs it, which is the same rule that kept this message out of the
+  // vocabulary until a generator read it.
+  reserved 3, 4;
 }

@@ -15,19 +15,47 @@ import (
 	"github.com/heojeongbo/calque/calquetest"
 )
 
-// TestVendoredMatchesUpstream compares proto/calque/orm against the real
-// upstream files in testdata/proto/_upstream, message by message and field by
-// field.
+// additions is every name calque added to the vocabulary beyond upstream's.
 //
-// calque owns a copy of a contract it does not control, and a copy is only
-// worth having if something says when it stops matching. Refreshing the
-// vocabulary is: replace testdata/proto/_upstream, run this test, and fix what
-// it names.
+// The vocabulary stopped being a copy the day `list` was added: upstream's
+// numbering stays frozen here as a subset, and this table is the whole of the
+// difference, spelled out so that a future upstream release claiming one of
+// these names or numbers is a loud test failure rather than an annotation
+// silently meaning two things. An entry's field strings use the same shape
+// the drift comparison prints, so a mismatch names itself.
+var additions = struct {
+	// messages calque declared that upstream does not have.
+	messages map[string][]string
+	// fields calque added to upstream's own messages.
+	fields map[string][]string
+}{
+	messages: map[string][]string{
+		"RpcList": {
+			"1 disabled bool ",
+			"2 filters message Ref",
+		},
+	},
+	fields: map[string][]string{
+		"RpcOptions": {
+			"20 list message RpcList",
+		},
+	},
+}
+
+// TestVendoredIsUpstreamPlusAdditions compares proto/calque/orm against the
+// real upstream files in testdata/proto/_upstream, message by message and
+// field by field: upstream's shape exactly, plus exactly the additions table.
+//
+// calque carries a superset of a contract it does not control, and a superset
+// is only safe while something says where it ends. Refreshing the vocabulary
+// is: replace testdata/proto/_upstream, run this test, and fix what it names
+// -- including an upstream release that grew into a number calque took, which
+// fails here by name instead of colliding in somebody's schema.
 //
 // Names are compared without their package, since differing there is the whole
 // point of the copy. Numbers and types are compared exactly, since agreeing
 // there is the whole point of the copy.
-func TestVendoredMatchesUpstream(t *testing.T) {
+func TestVendoredIsUpstreamPlusAdditions(t *testing.T) {
 	vendored := shapeOf(t, []string{"../proto"},
 		"calque/orm/orm.proto",
 		"calque/orm/options.proto",
@@ -45,9 +73,33 @@ func TestVendoredMatchesUpstream(t *testing.T) {
 		"orm/type.proto",
 	)
 
+	// The expectation is upstream plus the additions, built here so the
+	// comparison below stays total: every difference is either in the table
+	// or a failure.
+	for name, fields := range additions.messages {
+		require.NotContains(t, upstream.Messages, name,
+			"upstream now declares %s, which calque added first; the two vocabularies collide and one of them has to move", name)
+		upstream.Messages[name] = fields
+	}
+	for name, fields := range additions.fields {
+		require.Contains(t, upstream.Messages, name,
+			"additions.fields extends %s, which upstream no longer has", name)
+		for _, f := range fields {
+			num, _, _ := strings.Cut(f, " ")
+			for _, existing := range upstream.Messages[name] {
+				require.False(t, strings.HasPrefix(existing, num+" "),
+					"upstream's %s now claims field %s, which calque numbered %q; the two vocabularies collide and calque's addition has to move", name, num, f)
+			}
+		}
+		merged := append(append([]string{}, upstream.Messages[name]...), fields...)
+		sort.Strings(merged)
+		upstream.Messages[name] = merged
+	}
+
 	assertSameShape(t, upstream, vendored,
-		"the vendored vocabulary has drifted from upstream; a difference here means a\n"+
-			"proto annotated with (orm.*) decodes into something calque does not mean")
+		"the vendored vocabulary is not upstream plus the additions table; a difference\n"+
+			"here means a proto annotated with (orm.*) decodes into something calque does\n"+
+			"not mean -- or an addition nobody wrote down")
 }
 
 // TestGeneratedMatchesProto pins the committed ormopt/*.pb.go to the committed

@@ -28,6 +28,7 @@ type RpcOptions struct {
 	xxx_hidden_Get         *RpcGet                `protobuf:"bytes,17,opt,name=get"`
 	xxx_hidden_Patch       *RpcPatch              `protobuf:"bytes,18,opt,name=patch"`
 	xxx_hidden_Erase       *RpcErase              `protobuf:"bytes,19,opt,name=erase"`
+	xxx_hidden_List        *RpcList               `protobuf:"bytes,20,opt,name=list"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -101,14 +102,21 @@ func (x *RpcOptions) GetErase() *RpcErase {
 	return nil
 }
 
+func (x *RpcOptions) GetList() *RpcList {
+	if x != nil {
+		return x.xxx_hidden_List
+	}
+	return nil
+}
+
 func (x *RpcOptions) SetDisabled(v bool) {
 	x.xxx_hidden_Disabled = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
 }
 
 func (x *RpcOptions) SetCrud(v bool) {
 	x.xxx_hidden_Crud = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
 }
 
 func (x *RpcOptions) SetAdd(v *RpcAdd) {
@@ -125,6 +133,10 @@ func (x *RpcOptions) SetPatch(v *RpcPatch) {
 
 func (x *RpcOptions) SetErase(v *RpcErase) {
 	x.xxx_hidden_Erase = v
+}
+
+func (x *RpcOptions) SetList(v *RpcList) {
+	x.xxx_hidden_List = v
 }
 
 func (x *RpcOptions) HasDisabled() bool {
@@ -169,6 +181,13 @@ func (x *RpcOptions) HasErase() bool {
 	return x.xxx_hidden_Erase != nil
 }
 
+func (x *RpcOptions) HasList() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_List != nil
+}
+
 func (x *RpcOptions) ClearDisabled() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Disabled = false
@@ -195,6 +214,10 @@ func (x *RpcOptions) ClearErase() {
 	x.xxx_hidden_Erase = nil
 }
 
+func (x *RpcOptions) ClearList() {
+	x.xxx_hidden_List = nil
+}
+
 type RpcOptions_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -205,6 +228,10 @@ type RpcOptions_builder struct {
 	Get   *RpcGet
 	Patch *RpcPatch
 	Erase *RpcErase
+	// 20 is calque's, not upstream's. The drift tests hold this number against
+	// a future upstream release claiming it, so a collision is a loud test
+	// failure rather than an annotation silently meaning two things.
+	List *RpcList
 }
 
 func (b0 RpcOptions_builder) Build() *RpcOptions {
@@ -212,17 +239,18 @@ func (b0 RpcOptions_builder) Build() *RpcOptions {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Disabled != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
 		x.xxx_hidden_Disabled = *b.Disabled
 	}
 	if b.Crud != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
 		x.xxx_hidden_Crud = *b.Crud
 	}
 	x.xxx_hidden_Add = b.Add
 	x.xxx_hidden_Get = b.Get
 	x.xxx_hidden_Patch = b.Patch
 	x.xxx_hidden_Erase = b.Erase
+	x.xxx_hidden_List = b.List
 	return m0
 }
 
@@ -1008,7 +1036,7 @@ var File_calque_orm_options_proto protoreflect.FileDescriptor
 const file_calque_orm_options_proto_rawDesc = "" +
 	"\n" +
 	"\x18calque/orm/options.proto\x12\n" +
-	"calque.orm\x1a\x16calque/orm/index.proto\x1a\x14calque/orm/ref.proto\x1a\x14calque/orm/rpc.proto\x1a\x15calque/orm/type.proto\"\xe0\x01\n" +
+	"calque.orm\x1a\x16calque/orm/index.proto\x1a\x14calque/orm/ref.proto\x1a\x14calque/orm/rpc.proto\x1a\x15calque/orm/type.proto\"\x89\x02\n" +
 	"\n" +
 	"RpcOptions\x12\x1a\n" +
 	"\bdisabled\x18\x01 \x01(\bR\bdisabled\x12\x12\n" +
@@ -1016,7 +1044,8 @@ const file_calque_orm_options_proto_rawDesc = "" +
 	"\x03add\x18\x10 \x01(\v2\x12.calque.orm.RpcAddR\x03add\x12$\n" +
 	"\x03get\x18\x11 \x01(\v2\x12.calque.orm.RpcGetR\x03get\x12*\n" +
 	"\x05patch\x18\x12 \x01(\v2\x14.calque.orm.RpcPatchR\x05patch\x12*\n" +
-	"\x05erase\x18\x13 \x01(\v2\x14.calque.orm.RpcEraseR\x05erase\"\x83\x01\n" +
+	"\x05erase\x18\x13 \x01(\v2\x14.calque.orm.RpcEraseR\x05erase\x12'\n" +
+	"\x04list\x18\x14 \x01(\v2\x13.calque.orm.RpcListR\x04list\"\x83\x01\n" +
 	"\x0eMessageOptions\x12\x1a\n" +
 	"\bdisabled\x18\x01 \x01(\bR\bdisabled\x12(\n" +
 	"\x03rpc\x18\x02 \x01(\v2\x16.calque.orm.RpcOptionsR\x03rpc\x12+\n" +
@@ -1054,27 +1083,29 @@ var file_calque_orm_options_proto_goTypes = []any{
 	(*RpcGet)(nil),         // 7: calque.orm.RpcGet
 	(*RpcPatch)(nil),       // 8: calque.orm.RpcPatch
 	(*RpcErase)(nil),       // 9: calque.orm.RpcErase
-	(*Index)(nil),          // 10: calque.orm.Index
-	(Type)(0),              // 11: calque.orm.Type
-	(*Ref)(nil),            // 12: calque.orm.Ref
+	(*RpcList)(nil),        // 10: calque.orm.RpcList
+	(*Index)(nil),          // 11: calque.orm.Index
+	(Type)(0),              // 12: calque.orm.Type
+	(*Ref)(nil),            // 13: calque.orm.Ref
 }
 var file_calque_orm_options_proto_depIdxs = []int32{
 	6,  // 0: calque.orm.RpcOptions.add:type_name -> calque.orm.RpcAdd
 	7,  // 1: calque.orm.RpcOptions.get:type_name -> calque.orm.RpcGet
 	8,  // 2: calque.orm.RpcOptions.patch:type_name -> calque.orm.RpcPatch
 	9,  // 3: calque.orm.RpcOptions.erase:type_name -> calque.orm.RpcErase
-	0,  // 4: calque.orm.MessageOptions.rpc:type_name -> calque.orm.RpcOptions
-	10, // 5: calque.orm.MessageOptions.indexes:type_name -> calque.orm.Index
-	11, // 6: calque.orm.FieldOptions.type:type_name -> calque.orm.Type
-	4,  // 7: calque.orm.FieldOptions.version:type_name -> calque.orm.VersionOptions
-	5,  // 8: calque.orm.FieldOptions.erased:type_name -> calque.orm.ErasedOptions
-	12, // 9: calque.orm.EdgeOptions.bind:type_name -> calque.orm.Ref
-	12, // 10: calque.orm.EdgeOptions.from:type_name -> calque.orm.Ref
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	10, // 4: calque.orm.RpcOptions.list:type_name -> calque.orm.RpcList
+	0,  // 5: calque.orm.MessageOptions.rpc:type_name -> calque.orm.RpcOptions
+	11, // 6: calque.orm.MessageOptions.indexes:type_name -> calque.orm.Index
+	12, // 7: calque.orm.FieldOptions.type:type_name -> calque.orm.Type
+	4,  // 8: calque.orm.FieldOptions.version:type_name -> calque.orm.VersionOptions
+	5,  // 9: calque.orm.FieldOptions.erased:type_name -> calque.orm.ErasedOptions
+	13, // 10: calque.orm.EdgeOptions.bind:type_name -> calque.orm.Ref
+	13, // 11: calque.orm.EdgeOptions.from:type_name -> calque.orm.Ref
+	12, // [12:12] is the sub-list for method output_type
+	12, // [12:12] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_calque_orm_options_proto_init() }
