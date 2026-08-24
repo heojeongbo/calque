@@ -7,6 +7,7 @@ import (
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	"github.com/heojeongbo/calque/gen"
 	"github.com/heojeongbo/calque/schema"
 )
 
@@ -354,19 +355,31 @@ func (e *emitter) setter(b *bare, f *schema.Field) string {
 }
 
 // fromReq reads a prop off the request in the type ent wants.
+//
+// The conversion is chosen by the codec the backend named, not by testing the
+// type here: the backend already decided how the store spells a value, and
+// this is the write path acting on that decision instead of keeping a second
+// copy of it.
 func (e *emitter) fromReq(gf *protogen.GeneratedFile, f *schema.Field, on *protogen.Field, recv string) (string, error) {
 	get := recv + ".Get" + on.GoName + "()"
-	switch f.Type() {
-	case schema.TypeTime:
+	c, err := e.backend.Codec(f)
+	if err != nil {
+		return "", err
+	}
+	switch c {
+	case gen.CodecTimeNative:
 		return get + ".AsTime()", nil
-	case schema.TypeUUID:
+	case gen.CodecUUIDString:
 		// A uuid that is not the key would need FromBytes and an error return,
 		// which is a statement rather than an expression. Nothing in the
 		// measured schema has one, so rather than emit something untested this
-		// says what it cannot do.
+		// says what it cannot do. (The key never reaches here; addProp writes
+		// it first.)
 		return "", fmt.Errorf("%s is a uuid that is not the key, which this target does not write yet", f.Name())
-	default:
+	case gen.CodecIdentity, gen.CodecJSON:
 		return get, nil
+	default:
+		return "", fmt.Errorf("%s: no writer for codec %q (this is a calque bug)", f.Name(), c)
 	}
 }
 

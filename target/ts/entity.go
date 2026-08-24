@@ -2,20 +2,20 @@ package ts
 
 import (
 	"fmt"
+	"strings"
 
-	"github.com/heojeongbo/calque/backend/dexie"
 	"github.com/heojeongbo/calque/gen"
 	"github.com/heojeongbo/calque/internal/tsw"
 	"github.com/heojeongbo/calque/schema"
 )
 
 // emitEntity writes <entity>.db.g.ts.
-func (t *Target) emitEntity(g *gen.Generator, b *dexie.Backend, e *entity) ([]byte, error) {
+func (t *Target) emitEntity(b StoreBackend, e *entity, runtime string) ([]byte, error) {
 	def := e.def
 	name := def.Name()
 	desc := name + "Schema"
 
-	stores, err := b.SchemaString(def)
+	stores, err := b.SchemaExpr(def)
 	if err != nil {
 		return nil, fmt.Errorf("ts: %s: %w", def.FullName(), err)
 	}
@@ -28,8 +28,8 @@ func (t *Target) emitEntity(g *gen.Generator, b *dexie.Backend, e *entity) ([]by
 	// is what the predecessor emits, and the diff is byte-for-byte.
 	f.P(`import { create, type MessageInitShape } from "@bufbuild/protobuf";`)
 	f.P(`import { Code } from "@connectrpc/connect";`)
-	f.P(`import type { DbOf, EntityOf, Key, ValueOf } from "`, t.opts.Runtime, `";`)
-	f.P(`import { TableBase, uuid } from "`, t.opts.Runtime, `";`)
+	f.P(`import type { DbOf, EntityOf, Key, ValueOf } from "`, runtime, `";`)
+	f.P(`import { TableBase, uuid } from "`, runtime, `";`)
 	f.P()
 	f.P(`import type { `, name, `ServiceClient } from "./client.g`, t.opts.ImportExtension, `"`)
 	f.P(`import { type `, name, `, `, desc, ` } from "./`, e.module(), t.opts.ImportExtension, `"`)
@@ -41,7 +41,7 @@ func (t *Target) emitEntity(g *gen.Generator, b *dexie.Backend, e *entity) ([]by
 	f.P()
 
 	f.P(`export const TableName = "`, def.FullName(), `";`)
-	f.P(`export const Schema = "`, stores, `" as const;`)
+	f.P(`export const Schema = `, stores, ` as const;`)
 	f.P()
 
 	f.P(`export class TableService extends TableBase<Desc> implements Partial<`, name, `ServiceClient> {`)
@@ -50,11 +50,15 @@ func (t *Target) emitEntity(g *gen.Generator, b *dexie.Backend, e *entity) ([]by
 	f.P("\t}")
 	f.P()
 
-	t.emitDehydrate(f, def, name)
-	t.emitHydrate(f, def, name)
+	if err := t.emitDehydrate(f, b, def, name); err != nil {
+		return nil, err
+	}
+	if err := t.emitHydrate(f, b, def, name); err != nil {
+		return nil, err
+	}
 	t.emitVersioned(f, def)
 
-	if err := t.emitGet(f, e, name); err != nil {
+	if err := t.emitGet(f, b, e, name); err != nil {
 		return nil, err
 	}
 
@@ -64,20 +68,25 @@ func (t *Target) emitEntity(g *gen.Generator, b *dexie.Backend, e *entity) ([]by
 
 // emitDehydrate writes the value → row conversion.
 //
-// Only uuid-typed components are converted, because the conversion exists for
-// one reason: IndexedDB cannot index a byte array. Everything else is stored as
-// it arrives.
+// Only components whose codec re-spells the value are converted; everything
+// else is stored as it arrives. Today that is uuid-string -- IndexedDB cannot
+// index a byte array -- and the backend names it rather than the type being
+// tested here, which is what lets a second store choose differently.
 //
 // It walks Keys() rather than Props(), so an edge gets a conversion line only
 // when it is part of a candidate key. Robot has three edges and one of them is
 // in the slug index; only that one appears here.
-func (t *Target) emitDehydrate(f *tsw.File, e *schema.Entity, name string) {
+func (t *Target) emitDehydrate(f *tsw.File, b StoreBackend, e *schema.Entity, name string) error {
 	key := e.Key()
+	keyUUID, err := storedAsUUIDText(b, key)
+	if err != nil {
+		return err
+	}
 
 	f.P("\t_dehydrate(v: ", name, "): [Key, any] {")
 	f.P("\t\tconst w = v as unknown as any")
 
-	if key.Type() == schema.TypeUUID {
+	if keyUUID {
 		f.P("\t\tconst k = uuid.u8_str(v.", key.Names().Value, ")")
 		f.P(`		if(k === undefined) throw this._err("invalid key", Code.InvalidArgument)`)
 	} else {
@@ -85,31 +94,37 @@ func (t *Target) emitDehydrate(f *tsw.File, e *schema.Entity, name string) {
 	}
 	f.P("\t\tw.", key.Names().Value, " = k")
 
-	forEachUUIDComponent(e, false, func(write, read string) {
+	if err := forEachUUIDComponent(b, e, false, func(write, read string) {
 		f.P("\t\tw.", write, " = uuid.u8_str(v.", read, ")")
-	})
+	}); err != nil {
+		return err
+	}
 
 	f.P("\t\treturn [k, v]")
 	f.P("\t}")
 	f.P()
+	return nil
 }
 
 // emitHydrate writes the row → value conversion, which includes the primary key
 // where dehydrate handles it separately.
-func (t *Target) emitHydrate(f *tsw.File, e *schema.Entity, name string) {
+func (t *Target) emitHydrate(f *tsw.File, b StoreBackend, e *schema.Entity, name string) error {
 	f.P("\t_hydrate(v: any): ", name, " {")
 
-	forEachUUIDComponent(e, true, func(write, read string) {
+	if err := forEachUUIDComponent(b, e, true, func(write, read string) {
 		f.P("\t\tv.", write, " = uuid.str_u8(v.", read, ")")
-	})
+	}); err != nil {
+		return err
+	}
 
 	f.P("\t\treturn create(this._schema, v)")
 	f.P("\t}")
 	f.P()
+	return nil
 }
 
-// forEachUUIDComponent walks the candidate keys and calls fn for each uuid-typed
-// component, with the path to write and the path to read.
+// forEachUUIDComponent walks the candidate keys and calls fn for each component
+// the backend stores as uuid text, with the path to write and the path to read.
 //
 // They differ for an edge: the write is `tenant.id` and the read is
 // `tenant?.id`, because the edge may be absent. Note that the write is *not*
@@ -117,7 +132,34 @@ func (t *Target) emitHydrate(f *tsw.File, e *schema.Entity, name string) {
 // live bug the consuming application works around by requiring every key edge
 // in every caller's field mask. It is reproduced here; fixing it is a separate
 // change with its own diff.
-func forEachUUIDComponent(e *schema.Entity, includeKey bool, fn func(write, read string)) {
+func forEachUUIDComponent(b StoreBackend, e *schema.Entity, includeKey bool, fn func(write, read string)) error {
+	field := func(p *schema.Field) error {
+		is, err := storedAsUUIDText(b, p)
+		if err != nil {
+			return err
+		}
+		if is {
+			name := string(p.Names().Value)
+			fn(name, name)
+		}
+		return nil
+	}
+	edge := func(p *schema.Edge) error {
+		tk := targetKey(p)
+		if tk == nil {
+			return nil
+		}
+		is, err := storedAsUUIDText(b, p)
+		if err != nil {
+			return err
+		}
+		if is {
+			name := string(p.Names().Value)
+			fn(name+"."+string(tk.Names().Value), name+"?."+string(tk.Names().Value))
+		}
+		return nil
+	}
+
 	for _, key := range e.Keys() {
 		if !includeKey && key == schema.Elem(e.Key()) {
 			continue
@@ -125,34 +167,39 @@ func forEachUUIDComponent(e *schema.Entity, includeKey bool, fn func(write, read
 
 		switch k := key.(type) {
 		case *schema.Field:
-			if k.Type() == schema.TypeUUID {
-				name := string(k.Names().Value)
-				fn(name, name)
+			if err := field(k); err != nil {
+				return err
 			}
-
 		case *schema.Edge:
-			if tk := targetKey(k); tk != nil && tk.Type() == schema.TypeUUID {
-				name := string(k.Names().Value)
-				fn(name+"."+string(tk.Names().Value), name+"?."+string(tk.Names().Value))
+			if err := edge(k); err != nil {
+				return err
 			}
-
 		case *schema.Index:
 			for _, p := range k.Props() {
 				switch m := p.(type) {
 				case *schema.Field:
-					if m.Type() == schema.TypeUUID {
-						name := string(m.Names().Value)
-						fn(name, name)
+					if err := field(m); err != nil {
+						return err
 					}
 				case *schema.Edge:
-					if tk := targetKey(m); tk != nil && tk.Type() == schema.TypeUUID {
-						name := string(m.Names().Value)
-						fn(name+"."+string(tk.Names().Value), name+"?."+string(tk.Names().Value))
+					if err := edge(m); err != nil {
+						return err
 					}
 				}
 			}
 		}
 	}
+	return nil
+}
+
+// storedAsUUIDText asks whether the backend stores p as canonical uuid text,
+// which is the one codec whose conversion the generated table writes itself.
+func storedAsUUIDText(b StoreBackend, p schema.Prop) (bool, error) {
+	c, err := b.Codec(p)
+	if err != nil {
+		return false, err
+	}
+	return c == gen.CodecUUIDString, nil
 }
 
 func targetKey(e *schema.Edge) *schema.Field {
@@ -197,7 +244,12 @@ func (t *Target) emitVersioned(f *tsw.File, e *schema.Entity) {
 // Keys(), so a candidate key that cannot be looked up does not silently vanish.
 // The predecessor's version of this ends in
 // panic("unimplemented: key type not Field") and a unique edge reaches it.
-func (t *Target) emitGet(f *tsw.File, e *entity, name string) error {
+//
+// The control flow here -- the case labels, the guards, the error arms -- is
+// the target's, read off the request messages. The store's share of each case
+// is asked of the backend: how a row is found, and how a prop is spelled in a
+// query.
+func (t *Target) emitGet(f *tsw.File, b StoreBackend, e *entity, name string) error {
 	def := e.def
 	key := def.Key()
 
@@ -217,10 +269,18 @@ func (t *Target) emitGet(f *tsw.File, e *entity, name string) error {
 	if !ok {
 		label = string(key.Names().Value)
 	}
+	k, err := enc(b, key, "key.value")
+	if err != nil {
+		return err
+	}
+	get, err := b.GetExpr(def, "k")
+	if err != nil {
+		return err
+	}
 	f.P(`			case "`, label, `": {`)
-	f.P("\t\t\t\tconst k = ", keyer(key.Type(), "key.value"), ";")
+	f.P("\t\t\t\tconst k = ", k, ";")
 	f.P(`				if(k === undefined) return Promise.reject(this._err("invalid key", Code.InvalidArgument));`)
-	f.P("\t\t\t\treturn this._query(t => t.get(k));")
+	f.P("\t\t\t\treturn ", get, ";")
 	f.P("\t\t\t}")
 	f.P()
 
@@ -228,7 +288,7 @@ func (t *Target) emitGet(f *tsw.File, e *entity, name string) error {
 		if cand == schema.Elem(key) {
 			continue
 		}
-		if err := t.emitGetCase(f, e, cand); err != nil {
+		if err := t.emitGetCase(f, b, e, cand); err != nil {
 			return err
 		}
 	}
@@ -240,14 +300,14 @@ func (t *Target) emitGet(f *tsw.File, e *entity, name string) error {
 	return nil
 }
 
-func (t *Target) emitGetCase(f *tsw.File, e *entity, cand schema.Elem) error {
+func (t *Target) emitGetCase(f *tsw.File, b StoreBackend, e *entity, cand schema.Elem) error {
 	label, ok := caseLabel(e.ref, cand)
 	if !ok {
 		label = defaultLabel(cand)
 	}
 	f.P(`			case "`, label, `": {`)
 
-	if _, err := schema.VisitElem[struct{}](cand, &getCaseVisitor{f: f, e: e}); err != nil {
+	if _, err := schema.VisitElem[struct{}](cand, &getCaseVisitor{f: f, b: b, e: e}); err != nil {
 		return err
 	}
 
@@ -262,14 +322,26 @@ func (t *Target) emitGetCase(f *tsw.File, e *entity, cand schema.Elem) error {
 // the exact spot the predecessor panics.
 type getCaseVisitor struct {
 	f *tsw.File
+	b StoreBackend
 	e *entity
 }
 
 func (v *getCaseVisitor) VisitField(field *schema.Field) (struct{}, error) {
-	name := string(field.Names().Value)
-	v.f.P("\t\t\t\tconst k = ", keyer(field.Type(), "key.value"))
-	v.f.P("\t\t\t\tconst q = { ", name, ": k }")
-	v.f.P("\t\t\t\treturn this._query(t => t.where(q).first());")
+	path, err := v.b.QueryPath(field)
+	if err != nil {
+		return struct{}{}, fmt.Errorf("ts: %s: %w", field.Name(), err)
+	}
+	k, err := enc(v.b, field, "key.value")
+	if err != nil {
+		return struct{}{}, err
+	}
+	where, err := v.b.WhereExpr(field.Entity(), "q")
+	if err != nil {
+		return struct{}{}, err
+	}
+	v.f.P("\t\t\t\tconst k = ", k)
+	v.f.P("\t\t\t\tconst q = { ", queryKey(path, false), ": k }")
+	v.f.P("\t\t\t\treturn ", where, ";")
 	return struct{}{}, nil
 }
 
@@ -278,16 +350,26 @@ func (v *getCaseVisitor) VisitEdge(edge *schema.Edge) (struct{}, error) {
 	if tk == nil {
 		return struct{}{}, fmt.Errorf("ts: %s points at an entity with no key", edge.Name())
 	}
-	name := string(edge.Names().Value)
-	path := name + "." + string(tk.Names().Value)
-
+	path, err := v.b.QueryPath(edge)
+	if err != nil {
+		return struct{}{}, fmt.Errorf("ts: %s: %w", edge.Name(), err)
+	}
 	tp := v.e.targetKeyProp(edge)
+	val, err := enc(v.b, edge, "v?."+tp+"?.value")
+	if err != nil {
+		return struct{}{}, err
+	}
+	where, err := v.b.WhereExpr(edge.Entity(), "q")
+	if err != nil {
+		return struct{}{}, err
+	}
+
 	v.f.P("\t\t\t\tconst v = key.value;")
 	v.f.P("\t\t\t\tif(v?.", tp, `?.case !== "`, tk.Names().Value, `"){`)
 	v.f.P(`					return Promise.reject(this._err("composite query with non-keyed field not supported", Code.Unimplemented))`)
 	v.f.P("\t\t\t\t}")
-	v.f.P("\t\t\t\tconst q = { '", path, "': ", keyer(tk.Type(), "v?."+tp+"?.value"), " }")
-	v.f.P("\t\t\t\treturn this._query(t => t.where(q).first());")
+	v.f.P("\t\t\t\tconst q = { ", queryKey(path, true), ": ", val, " }")
+	v.f.P("\t\t\t\treturn ", where, ";")
 	return struct{}{}, nil
 }
 
@@ -312,20 +394,62 @@ func (v *getCaseVisitor) VisitIndex(idx *schema.Index) (struct{}, error) {
 
 	v.f.P("\t\t\t\tconst q = {")
 	for _, p := range idx.Props() {
+		path, err := v.b.QueryPath(p)
+		if err != nil {
+			return struct{}{}, fmt.Errorf("ts: {indexes}(%s): %w", idx.Name(), err)
+		}
 		switch m := p.(type) {
 		case *schema.Field:
-			name := string(m.Names().Value)
-			v.f.P("\t\t\t\t\t'", name, "': v.", name, ",")
+			v.f.P("\t\t\t\t\t", queryKey(path, true), ": v.", m.Names().Value, ",")
 		case *schema.Edge:
-			tk := targetKey(m)
-			name := string(m.Names().Value)
-			v.f.P("\t\t\t\t\t'", name, ".", tk.Names().Value, "': ",
-				keyer(tk.Type(), "v."+name+"?."+v.e.targetKeyProp(m)+"?.value"), ",")
+			val, err := enc(v.b, m, "v."+string(m.Names().Value)+"?."+v.e.targetKeyProp(m)+"?.value")
+			if err != nil {
+				return struct{}{}, err
+			}
+			v.f.P("\t\t\t\t\t", queryKey(path, true), ": ", val, ",")
 		}
 	}
 	v.f.P("\t\t\t\t}")
-	v.f.P("\t\t\t\treturn this._query(t => t.where(q).first());")
+	where, err := v.b.WhereExpr(idx.Entity(), "q")
+	if err != nil {
+		return struct{}{}, err
+	}
+	v.f.P("\t\t\t\treturn ", where, ";")
 	return struct{}{}, nil
+}
+
+// queryKey spells a query-object property name the way the case shape always
+// has: a lone field's is bare, an edge's or an index member's is quoted. The
+// distinction is the predecessor's formatting, not the store's -- except that
+// a path with a dot in it can never be bare, whatever the case shape says.
+func queryKey(path string, quoted bool) string {
+	if quoted || strings.ContainsRune(path, '.') {
+		return "'" + path + "'"
+	}
+	return path
+}
+
+// enc wraps a value expression in the codec the backend chose for p.
+//
+// This is where CodecName stops being a validation-only fact: the backend
+// names the transform, the runtime implements it, and the emitted call is the
+// name's meaning. An edge's codec is its target key's, which the backend
+// already resolves.
+func enc(b StoreBackend, p schema.Prop, expr string) (string, error) {
+	c, err := b.Codec(p)
+	if err != nil {
+		return "", err
+	}
+	switch c {
+	case gen.CodecUUIDString:
+		return "uuid.u8_str(" + expr + ")", nil
+	case gen.CodecIdentity, gen.CodecJSON:
+		// A json-coded value is stored as the document it already is; there is
+		// nothing to re-spell on the way into a lookup.
+		return expr, nil
+	default:
+		return "", fmt.Errorf("ts: no encoder for codec %q (this is a calque bug)", c)
+	}
 }
 
 // defaultLabel is the fallback when the Ref message is not in the request.
@@ -381,12 +505,4 @@ func lowerRune(r rune) rune {
 		return r + ('a' - 'A')
 	}
 	return r
-}
-
-// keyer wraps a value in the codec its type needs on the way into the store.
-func keyer(t schema.Type, expr string) string {
-	if t == schema.TypeUUID {
-		return "uuid.u8_str(" + expr + ")"
-	}
-	return expr
 }

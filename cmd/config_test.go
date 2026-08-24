@@ -24,17 +24,20 @@ func configIn(t *testing.T, environ []string, args ...string) xlitest.Result {
 
 // TestConfigShowsTheEffectiveValues is the point of the command.
 //
-// The file says nothing about `ts`, and the output still reports the runtime
-// and the header the target will use, because what is printed is the value the
-// target decoded into after applying its own defaults -- not the file's half of
-// it. A person asking what a build will do gets the answer rather than the
-// input.
+// The file says nothing about `ts`, and the output still reports the header
+// the target will use, because what is printed is the value the target decoded
+// into after applying its own defaults -- not the file's half of it. A person
+// asking what a build will do gets the answer rather than the input.
+//
+// `runtime` is the one setting whose empty value is the effective one: its
+// default is the paired backend's answer, resolved at Emit, so the section
+// honestly shows what the target itself decided -- nothing.
 func TestConfigShowsTheEffectiveValues(t *testing.T) {
 	got := config(t, "-c", "testdata/calque.yaml")
 
 	require.NoError(t, got.Err)
 	require.Contains(t, got.Stdout, "ts → dexie")
-	require.Contains(t, got.Stdout, `runtime: "@heojeongbo/calque-dexie"`)
+	require.Contains(t, got.Stdout, `runtime: ""`)
 	require.Contains(t, got.Stdout, "compat: orm-ts")
 	require.Contains(t, got.Stdout, "defaults only",
 		"the file names no section, and saying where a value came from is half the answer")

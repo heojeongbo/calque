@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/heojeongbo/calque/gen"
+	"github.com/heojeongbo/calque/internal/tsw"
 	"github.com/heojeongbo/calque/schema"
 )
 
@@ -211,6 +212,45 @@ func (b *Backend) Codec(p schema.Prop) (gen.CodecName, error) {
 	default:
 		return gen.CodecIdentity, nil
 	}
+}
+
+// DefaultRuntime is the npm package whose TableBase the generated code
+// extends when `ts.runtime` is not set.
+func (b *Backend) DefaultRuntime() string { return "@heojeongbo/calque-dexie" }
+
+// SchemaExpr is the schema string as a TypeScript expression: quoted, because
+// Dexie's stores() takes its mini-DSL as a string constant.
+func (b *Backend) SchemaExpr(e *schema.Entity) (string, error) {
+	s, err := b.SchemaString(e)
+	if err != nil {
+		return "", err
+	}
+	return tsw.Str(s)
+}
+
+// GetExpr reads one row by primary key.
+func (b *Backend) GetExpr(_ *schema.Entity, key string) (string, error) {
+	return "this._query(t => t.get(" + key + "))", nil
+}
+
+// WhereExpr reads one row by a secondary candidate key.
+func (b *Backend) WhereExpr(_ *schema.Entity, query string) (string, error) {
+	return "this._query(t => t.where(" + query + ").first())", nil
+}
+
+// QueryPath is how a query object spells a prop.
+//
+// Always the value spelling, whatever compat says: a query reads rows, and a
+// row carries a prop under the name protoc-gen-es gave it. The schema string
+// alone follows compat -- which is exactly the declared-under-one-name,
+// queried-under-another split conformance item 4 is about, reproduced here on
+// purpose and reported by Mismatches.
+func (b *Backend) QueryPath(p schema.Prop) (string, error) {
+	path, err := storePath(p, false)
+	if err != nil {
+		return "", err
+	}
+	return path.String(), nil
 }
 
 // SchemaString builds the `version().stores()` value for one entity.

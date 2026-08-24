@@ -17,14 +17,14 @@ import (
 // services at all — those come out as a header, two imports and two empty
 // declarations, which is what the predecessor produces and therefore what the
 // diff expects.
-func (t *Target) emitClient(g *gen.Generator, p *pkg) ([]byte, error) {
+func (t *Target) emitClient(g *gen.Generator, p *pkg, runtime string) ([]byte, error) {
 	services := orderedServices(p)
 
 	f := tsw.New()
 	f.P(t.opts.Header)
 	f.P()
 	f.P(`import type { Client as C } from "@connectrpc/connect";`)
-	f.P(`import type { QueryDescOf } from "`, t.opts.Runtime, `";`)
+	f.P(`import type { QueryDescOf } from "`, runtime, `";`)
 	f.P()
 
 	// The blank lines are unconditional. A package with no services still gets
