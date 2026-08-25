@@ -1,0 +1,6 @@
+erasedtest/oas/ent/erased.g.go
+erasedtest/oas/query.g.go
+erasedtest/oas/schema/erased.go
+erasedtest/oas/server/bare/erased.g.go
+erasedtest/oas/server/bare/store.g.go
+erasedtest/oas/store.g.go

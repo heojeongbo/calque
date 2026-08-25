@@ -130,10 +130,11 @@ func (t *Target) emitRef(f *prow.File, e *entity) error {
 		case *schema.Edge:
 			// The generator being replaced panics here -- twice, over the same
 			// three-variant union, and one of them still does. So there are no
-			// bytes to match and the shape is decided by what already reads it:
-			// calque's TypeScript target unpacks this case as a Ref of the edge's
-			// target (`v?.key?.case`), so that is what the member holds. No
-			// wrapper, because a single edge needs no composite.
+			// bytes to match and the shape is decided by what reads it: the
+			// TypeScript target unpacks this case as a Ref of the edge's target
+			// (`v?.key?.case`) and the Go target names the row through that
+			// target's own Pick, so that is what the member holds. No wrapper,
+			// because a single edge needs no composite.
 			ms = append(ms, member{string(key.Name()), key.Target().Name() + "Ref", key.Number()})
 		}
 	}

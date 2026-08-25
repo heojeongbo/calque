@@ -36,12 +36,20 @@ func pairs() []conformance.Pair {
 			Config:   "version: 1\ntargets:\n  - {target: go, backend: entsql}\n",
 			Registry: gen.NewRegistry().Target(gotarget.New()).Backend(entsql.New()),
 			Param:    "module=example.com,default_api_level=API_OPAQUE",
-			// apptest only, for two reasons the manifest should outlive: naming
-			// carries no go_package (it pins the service target's carries-none
-			// warning, and protogen refuses a closure without one), and erased
-			// carries the unique-edge Ref arm the Go target cannot consume yet
-			// -- the disagreement erased_svc.proto records.
+			// One Go package per pair: the target refuses entities split
+			// across packages. naming stays out of every Go pair because it
+			// carries no go_package, which protogen refuses.
 			Files: []string{"apptest.proto", "apptest_svc.proto"},
+		},
+		{
+			// erased is where the unique-edge Ref arm lives -- the shape the
+			// service and TypeScript targets agreed on while this one refused
+			// it, which is the cross-target disagreement this pair now holds.
+			Name:     "go+entsql-erased",
+			Config:   "version: 1\ntargets:\n  - {target: go, backend: entsql}\n",
+			Registry: gen.NewRegistry().Target(gotarget.New()).Backend(entsql.New()),
+			Param:    "module=example.com,default_api_level=API_OPAQUE",
+			Files:    []string{"erased.proto", "erased_svc.proto"},
 		},
 		{
 			// A second Go pair rather than a wider first one: the target

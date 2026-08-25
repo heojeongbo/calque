@@ -440,6 +440,19 @@ func (e *emitter) emitPick(gf *protogen.GeneratedFile, b *bare) error {
 	for _, key := range b.shape.keys {
 		gf.P("\tcase ", gf.QualifiedGoIdent(b.shape.ref.GoIdent.GoImportPath.Ident(b.shape.ref.GoIdent.GoName+"_"+key.field.GoName+"_case")), ":")
 
+		if key.edge != nil {
+			// A unique edge names a row by naming the row it points at, so the
+			// predicate is the target's own, lifted through the relation.
+			target := key.edge.Target().Name()
+			has := gf.QualifiedGoIdent(b.entPkg.Ident("Has" + e.backend.EntIdent(key.edge) + "With"))
+			gf.P("\t\tif p, err := ", target, "Pick(req.Get", key.field.GoName, "()); err != nil {")
+			gf.P("\t\t\treturn nil, ", e.status(gf, "Errorf"), "(", e.code(gf, "InvalidArgument"), ", \"", key.edge.Name(), ": %s\", err)")
+			gf.P("\t\t} else {")
+			gf.P("\t\t\treturn ", has, "(p), nil")
+			gf.P("\t\t}")
+			continue
+		}
+
 		if key.wrapper == nil {
 			prop, _ := b.entity.Prop(schema.ProtoName(key.field.Desc.Name()))
 			if err := e.emitPickField(gf, b, key.field, prop, "req", "\t\t", true); err != nil {

@@ -10,14 +10,14 @@ edition = "2023";
 // for erased.proto; the file stays hand-maintained for the same reason
 // apptest_svc.proto does.
 //
-// It is in the TypeScript golden corpus and not the Go one, and the reason is
-// a finding: the unique-edge arm below -- `HolderRef holder`, the shape the
-// service target emits and the TypeScript target reads -- is one the Go
-// target's shapeOf cannot consume; it expects a wrapper message carrying a
-// `holder` field, the way an index arm is wrapped. The predecessors never met
-// this shape on the Go side because that pipeline excluded the entities that
-// have it (conformance item 1), so the disagreement is calque's to settle:
-// one contract, two targets, one answer.
+// The unique-edge arm below -- `HolderRef holder` -- is the shape all three
+// targets now agree on: the service target emits it, the TypeScript target
+// reads it, and the Go target names the row through the target's own Pick.
+// It did not always. This fixture spent a while in the TypeScript corpus and
+// not the Go one, because the Go target expected a wrapper carrying a
+// `holder` field the way an index arm is wrapped, and the predecessors never
+// met the shape at all -- that pipeline excluded the entities that have it
+// (conformance item 1). One contract, three targets, one answer.
 package erasedtest;
 
 import "erased.proto";

@@ -77,10 +77,18 @@ type refKey struct {
 	elem  schema.Elem     // what the schema calls it
 
 	// wrapper is the message the oneof member holds, for a key that is not a
-	// plain field. An edge and an index are the same shape here: both get a
-	// <E>RefBy<X> of their own, even when the edge is the only member.
+	// plain field: an index gets a <E>RefBy<X> of its own.
 	wrapper *protogen.Message
 	members []*queryMember
+
+	// edge, when set, means the oneof member holds the *target's* Ref rather
+	// than a wrapper -- a unique edge names a row by naming the row it points
+	// at. It is what the service target emits and what the TypeScript target
+	// reads; this target used to refuse the shape, and the predecessor
+	// panicked on it. The two are told apart by the contract rather than by
+	// assumption: a wrapper carries a field named after the edge, and the
+	// target's Ref does not.
+	edge *schema.Edge
 }
 
 // queryMember is one component of a wrapped key.
@@ -152,6 +160,20 @@ func (e *emitter) shapeOf(en *schema.Entity) (*refShape, error) {
 				en.Name(), elem.Name(), s.oneof.Desc.Name())
 		}
 		key := refKey{field: f, elem: elem}
+
+		if edge, isEdge := key.elem.(*schema.Edge); isEdge && f.Message != nil && fieldNamed(f.Message, edge.Name()) == nil {
+			// The arm holds the target's Ref. Reading it needs the target's
+			// own generated Ref/Picks/Pick, which exist for an entity that has
+			// a service -- so say which one is missing rather than emitting a
+			// call to a method nobody wrote.
+			if _, ok := e.message(protoreflect.FullName(edge.Target().FullName()) + "Ref"); !ok {
+				return nil, fmt.Errorf("%s is named by %s, and there is no %sRef message to name it with",
+					en.Name(), edge.Name(), edge.Target().Name())
+			}
+			key.edge = edge
+			s.keys = append(s.keys, key)
+			continue
+		}
 
 		if f.Message != nil {
 			key.wrapper = f.Message
@@ -283,8 +305,14 @@ func (e *emitter) emitRef(gf *protogen.GeneratedFile, s *refShape, msg, ref stri
 			if owned == nil {
 				return fmt.Errorf("%s has no %s field", s.entity.Name(), key.field.Desc.Name())
 			}
+			// An edge is stored as a reference, so the value on the message is
+			// the target itself and the name is the target's own Ref.
+			arg := "v"
+			if key.edge != nil {
+				arg = "v.Ref()"
+			}
 			gf.P("\tif v := x.Get", owned.GoName, "(); ", present("v", owned), " {")
-			gf.P("\t\treturn ", ctor, "(v)")
+			gf.P("\t\treturn ", ctor, "(", arg, ")")
 			gf.P("\t}")
 			continue
 		}
@@ -406,7 +434,7 @@ func (e *emitter) equal(gf *protogen.GeneratedFile, f *protogen.Field, lhs, rhs 
 func (e *emitter) emitConstructors(gf *protogen.GeneratedFile, s *refShape, ref, get, builder string) error {
 	var plain []refKey
 	for _, key := range s.keys {
-		if key.wrapper == nil {
+		if key.wrapper == nil && key.edge == nil {
 			plain = append(plain, key)
 		}
 	}
@@ -438,22 +466,26 @@ func (e *emitter) emitConstructors(gf *protogen.GeneratedFile, s *refShape, ref,
 	}
 
 	for _, key := range s.keys {
-		if key.wrapper == nil {
+		if key.wrapper == nil && key.edge == nil {
 			continue
 		}
 		params, args, err := e.paramsOf(gf, key)
 		if err != nil {
 			return err
 		}
-		wrapper := gf.QualifiedGoIdent(key.wrapper.GoIdent)
 		name := s.entity.Name() + "By" + key.field.GoName
 
 		gf.P("func ", name, "(", params, ") *", ref, " {")
-		gf.P("\tx := &", wrapper, "{}")
-		for _, m := range key.members {
-			gf.P("\tx.Set", m.on.GoName, "(", string(m.prop.Name()), ")")
+		if key.edge != nil {
+			// No wrapper to build: the argument already is the name.
+			gf.P("\treturn ", s.ref.GoIdent.GoName, "_builder{", key.field.GoName, ": ", string(key.edge.Name()), "}.Build()")
+		} else {
+			gf.P("\tx := &", gf.QualifiedGoIdent(key.wrapper.GoIdent), "{}")
+			for _, m := range key.members {
+				gf.P("\tx.Set", m.on.GoName, "(", string(m.prop.Name()), ")")
+			}
+			gf.P("\treturn ", s.ref.GoIdent.GoName, "_builder{", key.field.GoName, ": x}.Build()")
 		}
-		gf.P("\treturn ", s.ref.GoIdent.GoName, "_builder{", key.field.GoName, ": x}.Build()")
 		gf.P("}")
 		gf.P()
 
@@ -473,6 +505,15 @@ func (e *emitter) emitConstructors(gf *protogen.GeneratedFile, s *refShape, ref,
 // identifier. It is not a mistake worth fixing here: the names are part of the
 // signature, and callers wrote them.
 func (e *emitter) paramsOf(gf *protogen.GeneratedFile, key refKey) (params, args string, err error) {
+	if key.edge != nil {
+		target, ok := e.message(protoreflect.FullName(key.edge.Target().FullName()) + "Ref")
+		if !ok {
+			return "", "", fmt.Errorf("no %sRef message for edge %s", key.edge.Target().Name(), key.edge.Name())
+		}
+		name := string(key.edge.Name())
+		return name + " *" + gf.QualifiedGoIdent(target.GoIdent), name, nil
+	}
+
 	for i, m := range key.members {
 		if i > 0 {
 			params += ", "
