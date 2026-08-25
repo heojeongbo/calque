@@ -239,13 +239,19 @@ Items 1–7 become executable checks that any target/backend pair must pass:
 | coverage | every `Schema.Sources()` entity is emitted by every configured target | `conformance.Run`, per-pair manifest |
 | operations | every declared RPC has a plan, and every plan is emitted | `conformance.Run`, over every pair |
 | uniqueness | a constraint the backend cannot hold is refused at generate time | `conformance` tests, through the memory backend's `deny` |
-| names | a store path and a value path are never interchanged | `conformance` tests, static half; the runtime half arrives with the ts harness |
-| locking | a stale write is refused, and the caller is told | each runtime package's tests, today |
-| edges | an edge round-trips as a reference; an absent optional edge does not throw | open — the ts harness item |
-| keys | a key round-trips byte-identically; a malformed key is rejected | codec agreement in `conformance` tests; rejection in the runtime packages |
+| names | a store path and a value path are never interchanged | `conformance` tests, static half; `ts/packages/conformance` runs the lookup, both spellings |
+| locking | a stale write is refused, and the caller is told | `ts/packages/conformance`, over every store |
+| edges | an edge round-trips as a reference | `ts/packages/conformance`, over every store; an absent optional edge still throws while dehydrating (open) |
+| keys | a key round-trips byte-identically; a malformed key is rejected | `ts/packages/conformance`, plus codec agreement in the Go suite |
 
-The suite is written once against the contract and run against every backend —
-`conformance.Run(t, Pair{...})` over the shared corpus, which a fork points its
-own registry at — and that is what makes a second backend cheap and a second
-language honest. The [memory backend](../backend/memory) is the reference
-store the runtime halves run against.
+The suite is written once against the contract and run against every backend,
+in two layers. `conformance.Run(t, Pair{...})` applies every generate-time
+check to a target×backend pair over the shared corpus, which a fork points its
+own registry at. [`ts/packages/conformance`](../ts/packages/conformance) takes
+what that emits and *runs* it: the generated tables, over every store, through
+the same checks -- because a golden proves what was emitted and not what it
+does, which is how a read that corrupted the store and a patch that overwrote
+fields nobody sent both passed every gate there was.
+
+That is what makes a second backend cheap and a second language honest: a
+store joins by implementing `AdapterUnderTest` and nothing else.

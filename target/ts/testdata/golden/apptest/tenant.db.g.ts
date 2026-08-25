@@ -6,8 +6,8 @@ import type { DbOf, EntityOf, Key, ValueOf } from "@heojeongbo/calque-dexie";
 import { TableBase, uuid } from "@heojeongbo/calque-dexie";
 
 import type { TenantServiceClient } from "./client.g"
-import { type Tenant, TenantSchema } from "./apptest_pb"
-import type { TenantGetRequestSchema } from "./apptest_svc_pb"
+import { type Tenant, TenantSchema } from "../apptest_pb"
+import type { TenantGetRequestSchema } from "../apptest_svc_pb"
 
 type Desc = typeof TenantSchema
 export type Db = DbOf<Desc>

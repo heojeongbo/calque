@@ -7,8 +7,8 @@ import type { DbOf, EntityOf, Key, ValueOf } from "@heojeongbo/calque-memory";
 import { TableBase, uuid } from "@heojeongbo/calque-memory";
 
 import type { CredentialServiceClient } from "./client.g"
-import { type Credential, CredentialSchema } from "./erased_pb"
-import { CredentialAddRequestSchema, CredentialGetRequestSchema, CredentialPatchRequestSchema, CredentialRefSchema } from "./erased_svc_pb"
+import { type Credential, CredentialSchema } from "../erased_pb"
+import { CredentialAddRequestSchema, CredentialGetRequestSchema, CredentialPatchRequestSchema, CredentialRefSchema } from "../erased_svc_pb"
 
 type Desc = typeof CredentialSchema
 export type Db = DbOf<Desc>

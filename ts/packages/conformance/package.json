@@ -1,0 +1,24 @@
+{
+	"name": "@heojeongbo/calque-conformance",
+	"version": "0.0.0",
+	"private": true,
+	"description": "Runs calque-generated TypeScript against every store adapter, so the checks docs/conformance.md names are executed rather than asserted.",
+	"type": "module",
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run",
+		"test:watch": "vitest"
+	},
+	"devDependencies": {
+		"@bufbuild/protobuf": "^2.12.0",
+		"@bufbuild/protoc-gen-es": "^2.13.0",
+		"@connectrpc/connect": "^2.1.1",
+		"@heojeongbo/calque-dexie": "workspace:*",
+		"@heojeongbo/calque-memory": "workspace:*",
+		"@heojeongbo/calque-runtime": "workspace:*",
+		"dexie": "^4.4.3",
+		"fake-indexeddb": "^6.2.4",
+		"typescript": "^5.5.4",
+		"vitest": "^4.1.4"
+	}
+}

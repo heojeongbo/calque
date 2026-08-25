@@ -114,6 +114,25 @@ tell.
 `func.go` out of the module cache and fails if the two have diverged, so the copy
 cannot quietly go stale under a dependency bump.
 
+### The conformance suite
+
+`conformance/` applies every generate-time check to a target×backend pair.
+`ts/packages/conformance` takes what that emits and runs it: the generated
+tables, over Dexie and over the reference store, through the checks
+docs/conformance.md names.
+
+Its `generated/` tree is committed and regenerated with:
+
+```sh
+go run ./tools/gen-conformance
+```
+
+which runs calque and protoc-gen-es over the corpus. A drift test in
+`tools/gen-conformance` holds the committed tree to what the tool produces, so
+the suite cannot go on passing against an emitter nobody ships. That test is
+the one place a Go test needs the ts workspace installed, because half the
+tree it checks is protoc-gen-es's.
+
 ### Reference tests
 
 The gate that matters most cannot live in the repository, because it is a
@@ -176,7 +195,7 @@ were. Run both.
 | `plugin/` | the protoc-plugin boundary: a request in, a response out |
 | `cmd/` | the command tree, and the only place xli and z may be imported |
 | `tools/` | developer commands; `gen-ormopt` regenerates the vocabulary's Go |
-| `ts/` | the two npm runtime packages |
+| `ts/` | the runtime packages, and the suite that runs what calque emits |
 
 ## Conventions
 

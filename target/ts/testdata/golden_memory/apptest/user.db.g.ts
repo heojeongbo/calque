@@ -6,8 +6,8 @@ import type { DbOf, EntityOf, Key, ValueOf } from "@heojeongbo/calque-memory";
 import { TableBase, uuid } from "@heojeongbo/calque-memory";
 
 import type { UserServiceClient } from "./client.g"
-import { type User, UserSchema } from "./apptest_pb"
-import type { UserGetRequestSchema } from "./apptest_svc_pb"
+import { type User, UserSchema } from "../apptest_pb"
+import type { UserGetRequestSchema } from "../apptest_svc_pb"
 
 type Desc = typeof UserSchema
 export type Db = DbOf<Desc>

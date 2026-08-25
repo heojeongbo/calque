@@ -15,6 +15,11 @@ type E_<Desc extends DescMessage> = Omit<V_<Desc>, "$typeName" | "$unknown">;
 
 export type ValueOf<Desc extends DescMessage> = V_<Desc>;
 export type EntityOf<Desc extends DescMessage> = E_<Desc>;
+// The parameter is unused here and is part of the contract anyway: every
+// backend's package exports DbOf<Desc>, so generated code names one type
+// whatever store is underneath. A store whose handle does depend on the
+// descriptor -- Dexie's does -- uses it.
+// biome-ignore lint/correctness/noUnusedVariables: the six-symbol runtime contract
 export type DbOf<Desc extends DescMessage> = MemDb;
 
 /**

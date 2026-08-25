@@ -108,3 +108,17 @@ func TestTablesNeedAService(t *testing.T) {
 	require.Equal(t, []string{"apptest/client.g.ts"}, out.Names(),
 		"client.g.ts is emitted even when empty; db.g.ts and the tables are not")
 }
+
+// TestPbImportIsRelativeToTheTable: this corpus is deliberately flat, so its
+// tables sit one directory below the modules they import -- and the specifier
+// that used to be emitted resolved to nothing at all. Nobody noticed because
+// no golden was ever compiled. The function's own cases are in
+// module_internal_test.go.
+func TestPbImportIsRelativeToTheTable(t *testing.T) {
+	out := generate(t, defaultConfig)
+	body, ok := out.Body("erasedtest/credential.db.g.ts")
+	require.True(t, ok)
+	require.Contains(t, string(body), `from "../erased_pb"`,
+		"the table is a directory below the module it imports")
+	require.NotContains(t, string(body), `from "./erased_pb"`)
+}

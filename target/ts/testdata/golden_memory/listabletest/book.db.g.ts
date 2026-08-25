@@ -7,8 +7,8 @@ import type { DbOf, EntityOf, Key, ValueOf } from "@heojeongbo/calque-memory";
 import { TableBase, uuid } from "@heojeongbo/calque-memory";
 
 import type { BookServiceClient } from "./client.g"
-import { type Book, BookSchema } from "./listable_pb"
-import { BookAddRequestSchema, BookGetRequestSchema, BookPatchRequestSchema, BookRefSchema } from "./listable_svc_pb"
+import { type Book, BookSchema } from "../listable_pb"
+import { BookAddRequestSchema, BookGetRequestSchema, BookPatchRequestSchema, BookRefSchema } from "../listable_svc_pb"
 
 type Desc = typeof BookSchema
 export type Db = DbOf<Desc>

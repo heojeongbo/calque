@@ -3,8 +3,8 @@
 import type { Client as C } from "@connectrpc/connect";
 import type { QueryDescOf } from "@heojeongbo/calque-memory";
 
-import { HolderService } from "./erased_svc_pb";
-import { CredentialService } from "./erased_svc_pb";
+import { HolderService } from "../erased_svc_pb";
+import { CredentialService } from "../erased_svc_pb";
 
 export type HolderServiceClient = C<typeof HolderService>
 export type CredentialServiceClient = C<typeof CredentialService>
@@ -47,7 +47,7 @@ export const queries = {
 		pick: v => ({key:{case: "id", value: v.id}}),
 		refs: v => [
 			{key:{case: "id", value: v.id}},
-			{key:{case: "holder", value: v.holder && {key:{case: "id", value: v.holder.id}}}},
+			...(v.holder ? [{key:{case: "holder" as const, value: {key:{case: "id" as const, value: v.holder.id}}}}] : []),
 			{key:{case: "username", value: v.username}},
 		],
 		rpc: {

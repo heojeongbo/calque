@@ -105,9 +105,10 @@ type entity struct {
 	targetKeyProp func(*schema.Edge) string
 }
 
-// module is the entity's own _pb module, as a relative import.
+// module is the entity's own _pb module, as an import specifier relative to
+// where this table is written.
 func (e *entity) module() string {
-	return pbModule(e.def.Source().ParentFile().Path())
+	return pbModule(e.def.Package(), e.def.Source().ParentFile().Path())
 }
 
 // serviceModule is the module the service's request messages live in.
@@ -115,17 +116,56 @@ func (e *entity) serviceModule() string {
 	if e.service == nil {
 		return ""
 	}
-	return pbModule(e.service.ParentFile().Path())
+	return pbModule(e.def.Package(), e.service.ParentFile().Path())
 }
 
-// pbModule is protoc-gen-es's file naming: the proto path without its
-// extension, plus "_pb", basename only because the import is a sibling.
-func pbModule(path string) string {
-	base := strings.TrimSuffix(path, ".proto")
+// pbModule is protoc-gen-es's file naming -- the proto path without its
+// extension, plus "_pb" -- as an import specifier relative to the directory
+// this target writes the table into, which is the entity's proto *package*.
+//
+// The two coincide in a tree whose file paths mirror its packages, which is
+// the convention docs/conventions.md states and every measured tree follows;
+// there the specifier is "./robot_pb" and nothing here shows. A tree that
+// does not follow it used to get a sibling import that resolved to nothing,
+// silently, so the relative path is computed rather than assumed.
+func pbModule(pkg, protoPath string) string {
+	base := strings.TrimSuffix(protoPath, ".proto")
+	dir := ""
 	if i := strings.LastIndex(base, "/"); i >= 0 {
-		base = base[i+1:]
+		dir, base = base[:i], base[i+1:]
 	}
-	return base + "_pb"
+	return relDir(strings.ReplaceAll(pkg, ".", "/"), dir) + base + "_pb"
+}
+
+// relDir is the prefix an import needs to reach `to` from `from`, both
+// slash-separated directories relative to the output root: "./" when they are
+// the same, "../" per level up, then the path down.
+func relDir(from, to string) string {
+	if from == to {
+		return "./"
+	}
+	fromParts := splitDir(from)
+	toParts := splitDir(to)
+
+	i := 0
+	for i < len(fromParts) && i < len(toParts) && fromParts[i] == toParts[i] {
+		i++
+	}
+	out := strings.Repeat("../", len(fromParts)-i)
+	if out == "" {
+		out = "./"
+	}
+	if rest := strings.Join(toParts[i:], "/"); rest != "" {
+		out += rest + "/"
+	}
+	return out
+}
+
+func splitDir(d string) []string {
+	if d == "" {
+		return nil
+	}
+	return strings.Split(d, "/")
 }
 
 // lower is the file-name and property spelling the predecessor uses for an

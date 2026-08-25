@@ -3,8 +3,8 @@
 import type { Client as C } from "@connectrpc/connect";
 import type { QueryDescOf } from "@heojeongbo/calque-memory";
 
-import { TenantService } from "./apptest_svc_pb";
-import { UserService } from "./apptest_svc_pb";
+import { TenantService } from "../apptest_svc_pb";
+import { UserService } from "../apptest_svc_pb";
 
 export type TenantServiceClient = C<typeof TenantService>
 export type UserServiceClient = C<typeof UserService>
@@ -35,13 +35,13 @@ export const queries = {
 		pick: v => ({key:{case: "id", value: v.id}}),
 		refs: v => [
 			{key:{case: "id", value: v.id}},
-			{key:{
-				case: "slug",
+			...(v.tenant ? [{key:{
+				case: "slug" as const,
 				value: {
 					alias: v.alias,
-					tenant: v.tenant && {key:{case: "id", value: v.tenant.id}},
+					tenant: {key:{case: "id" as const, value: v.tenant.id}},
 				}
-			}},
+			}}] : []),
 		],
 		rpc: {
 			add: {

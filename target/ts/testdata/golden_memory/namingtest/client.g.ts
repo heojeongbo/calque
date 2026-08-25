@@ -3,7 +3,7 @@
 import type { Client as C } from "@connectrpc/connect";
 import type { QueryDescOf } from "@heojeongbo/calque-memory";
 
-import { DeviceService } from "./naming_svc_pb";
+import { DeviceService } from "../naming_svc_pb";
 
 export type DeviceServiceClient = C<typeof DeviceService>
 

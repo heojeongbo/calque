@@ -3,8 +3,8 @@
 import type { Client as C } from "@connectrpc/connect";
 import type { QueryDescOf } from "@heojeongbo/calque-dexie";
 
-import { ShelfService } from "./listable_svc_pb";
-import { BookService } from "./listable_svc_pb";
+import { ShelfService } from "../listable_svc_pb";
+import { BookService } from "../listable_svc_pb";
 
 export type ShelfServiceClient = C<typeof ShelfService>
 export type BookServiceClient = C<typeof BookService>

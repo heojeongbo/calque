@@ -7,8 +7,8 @@ import type { DbOf, EntityOf, Key, ValueOf } from "@heojeongbo/calque-dexie";
 import { TableBase, uuid } from "@heojeongbo/calque-dexie";
 
 import type { DeviceServiceClient } from "./client.g"
-import { type Device, DeviceSchema } from "./naming_pb"
-import { DeviceAddRequestSchema, DeviceGetRequestSchema, DevicePatchRequestSchema, DeviceRefSchema } from "./naming_svc_pb"
+import { type Device, DeviceSchema } from "../naming_pb"
+import { DeviceAddRequestSchema, DeviceGetRequestSchema, DevicePatchRequestSchema, DeviceRefSchema } from "../naming_svc_pb"
 
 type Desc = typeof DeviceSchema
 export type Db = DbOf<Desc>

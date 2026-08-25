@@ -27,6 +27,20 @@ jobs:
       # the test fails rather than skips under CI, and this is what feeds it.
       - name: seed ent into the module cache
         run: cd "$(mktemp -d)" && go mod init seed && go get entgo.io/ent@latest
+      # tools/gen-conformance runs protoc-gen-es, so the drift test that
+      # regenerates the conformance tree needs the ts workspace installed --
+      # the one place a Go test reaches across the language boundary, and it
+      # does so because the tree it guards is half protoc-gen-es's.
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: ts/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: ts/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: ts
       - run: go test ./...
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...

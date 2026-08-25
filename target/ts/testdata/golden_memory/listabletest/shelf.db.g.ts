@@ -7,8 +7,8 @@ import type { DbOf, EntityOf, Key, ValueOf } from "@heojeongbo/calque-memory";
 import { TableBase, uuid } from "@heojeongbo/calque-memory";
 
 import type { ShelfServiceClient } from "./client.g"
-import { type Shelf, ShelfSchema } from "./listable_pb"
-import { ShelfAddRequestSchema, ShelfGetRequestSchema, ShelfPatchRequestSchema, ShelfRefSchema } from "./listable_svc_pb"
+import { type Shelf, ShelfSchema } from "../listable_pb"
+import { ShelfAddRequestSchema, ShelfGetRequestSchema, ShelfPatchRequestSchema, ShelfRefSchema } from "../listable_svc_pb"
 
 type Desc = typeof ShelfSchema
 export type Db = DbOf<Desc>

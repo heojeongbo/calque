@@ -7,8 +7,8 @@ import type { DbOf, EntityOf, Key, ValueOf } from "@heojeongbo/calque-dexie";
 import { TableBase, uuid } from "@heojeongbo/calque-dexie";
 
 import type { HolderServiceClient } from "./client.g"
-import { type Holder, HolderSchema } from "./erased_pb"
-import { HolderAddRequestSchema, HolderGetRequestSchema, HolderPatchRequestSchema, HolderRefSchema } from "./erased_svc_pb"
+import { type Holder, HolderSchema } from "../erased_pb"
+import { HolderAddRequestSchema, HolderGetRequestSchema, HolderPatchRequestSchema, HolderRefSchema } from "../erased_svc_pb"
 
 type Desc = typeof HolderSchema
 export type Db = DbOf<Desc>

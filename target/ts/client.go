@@ -32,7 +32,7 @@ func (t *Target) emitClient(g *gen.Generator, p *pkg, runtime string) ([]byte, e
 	// blank lines in a row --
 	// and a diff is a diff.
 	for _, svc := range services {
-		f.P(`import { `, svc.Name(), ` } from "./`, pbModule(svc.ParentFile().Path()), t.opts.ImportExtension, `";`)
+		f.P(`import { `, svc.Name(), ` } from "`, pbModule(p.name, svc.ParentFile().Path()), t.opts.ImportExtension, `";`)
 	}
 	f.P()
 
@@ -133,6 +133,13 @@ func (t *Target) emitQueryDesc(g *gen.Generator, f *tsw.File, e *entity) {
 }
 
 // emitRef writes one entry of the refs array.
+//
+// A ref an entity cannot form is not in the array. An edge is stored as a
+// reference and may be absent, and the entry used to be emitted as
+// `value: v.tenant && {...}` -- which for an absent edge is a ref whose value
+// is undefined: not a name, not a valid oneof, and a cache key primed for a
+// row nobody can look up. The guard is a conditional spread instead, so the
+// array holds the names the entity actually has.
 func (t *Target) emitRef(f *tsw.File, e *entity, cand schema.Elem) {
 	label, ok := caseLabel(e.ref, cand)
 	if !ok {
@@ -150,12 +157,31 @@ func (t *Target) emitRef(f *tsw.File, e *entity, cand schema.Elem) {
 		}
 		// The inner one is the *target* entity's Ref, a different message that
 		// may spell its oneof differently.
-		f.P("\t\t\t{", e.keyProp, ":{case: \"", label, "\", value: v.", k.Names().Value,
-			" && {", e.targetKeyProp(k), ":{case: \"", tk.Names().Value, "\", value: v.", k.Names().Value, ".", tk.Names().Value, "}}}},")
+		name := string(k.Names().Value)
+		// `as const` because a literal inside a conditional spread has no
+		// contextual type to keep it narrow, and a widened `case: string`
+		// names no arm of the oneof.
+		f.P("\t\t\t...(v.", name, " ? [{", e.keyProp, ":{case: \"", label, "\" as const, value: {",
+			e.targetKeyProp(k), ":{case: \"", tk.Names().Value, "\" as const, value: v.", name, ".", tk.Names().Value, "}}}}] : []),")
 
 	case *schema.Index:
-		f.P("\t\t\t{", e.keyProp, ":{")
-		f.P("\t\t\t\tcase: \"", label, "\",")
+		// Every edge member has to be present before the ref exists at all: a
+		// compound name with a hole in it names nothing.
+		var guards []string
+		for _, p := range k.Props() {
+			if edge, isEdge := p.(*schema.Edge); isEdge && targetKey(edge) != nil {
+				guards = append(guards, "v."+string(edge.Names().Value))
+			}
+		}
+		open, close, narrow := "", "", ""
+		if len(guards) > 0 {
+			open, close = "...("+strings.Join(guards, " && ")+" ? [", "] : []),"
+			// See the edge arm: a conditional spread has no contextual type.
+			narrow = " as const"
+		}
+
+		f.P("\t\t\t", open, "{", e.keyProp, ":{")
+		f.P("\t\t\t\tcase: \"", label, "\"", narrow, ",")
 		f.P("\t\t\t\tvalue: {")
 		for _, p := range k.Props() {
 			switch m := p.(type) {
@@ -166,12 +192,17 @@ func (t *Target) emitRef(f *tsw.File, e *entity, cand schema.Elem) {
 				if tk == nil {
 					continue
 				}
-				f.P("\t\t\t\t\t", m.Names().Value, ": v.", m.Names().Value,
-					" && {", e.targetKeyProp(m), ":{case: \"", tk.Names().Value, "\", value: v.", m.Names().Value, ".", tk.Names().Value, "}},")
+				name := string(m.Names().Value)
+				f.P("\t\t\t\t\t", name, ": {", e.targetKeyProp(m), ":{case: \"", tk.Names().Value,
+					"\"", narrow, ", value: v.", name, ".", tk.Names().Value, "}},")
 			}
 		}
 		f.P("\t\t\t\t}")
-		f.P("\t\t\t}},")
+		if close == "" {
+			f.P("\t\t\t}},")
+		} else {
+			f.P("\t\t\t}}", close)
+		}
 	}
 }
 

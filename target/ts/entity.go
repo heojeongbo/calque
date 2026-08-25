@@ -55,7 +55,7 @@ func (t *Target) emitEntity(g *gen.Generator, b StoreBackend, e *entity, runtime
 	f.P(`import { TableBase, uuid } from "`, runtime, `";`)
 	f.P()
 	f.P(`import type { `, name, `ServiceClient } from "./client.g`, t.opts.ImportExtension, `"`)
-	f.P(`import { type `, name, `, `, desc, ` } from "./`, e.module(), t.opts.ImportExtension, `"`)
+	f.P(`import { type `, name, `, `, desc, ` } from "`, e.module(), t.opts.ImportExtension, `"`)
 	if svc := svcImports(name, set, w); svc != "" {
 		// A value import once anything writes: create() and isFieldSet read
 		// the schemas at run time, where get alone only names their types.
@@ -63,7 +63,7 @@ func (t *Target) emitEntity(g *gen.Generator, b StoreBackend, e *entity, runtime
 		if hasWrites {
 			kind = "import { "
 		}
-		f.P(kind, svc, ` } from "./`, e.serviceModule(), t.opts.ImportExtension, `"`)
+		f.P(kind, svc, ` } from "`, e.serviceModule(), t.opts.ImportExtension, `"`)
 	}
 	f.P()
 
