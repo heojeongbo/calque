@@ -297,6 +297,42 @@ This is the right shape for a decision only one store can make. Do not push it
 onto `gen.Backend`: a method every implementation stubs out makes "a second
 backend" a claim rather than a fact.
 
+## What is not a target
+
+Some things a target looks like it could be, and cannot — or could be and will
+not. They are written down because this is the page where someone has the idea,
+and because a reason is cheaper to read than to rediscover.
+
+**Anything that rewrites its input.** A plugin is handed a
+`CodeGeneratorRequest`: descriptors, and `SourceCodeInfo` if the compiler sent
+it. **Not the source text.** So a target can emit `.proto` — `service` does —
+but it cannot *edit* one: comments survive only as far as `SourceCodeInfo`
+carries them, and layout not at all. A tool that has to preserve the file it
+was given is a source-to-source tool reading the files itself, and it is not a
+calque target however much it looks like one. This is why there is no proto3
+mirror target: the thing it would replace edits bytes at offsets, and no
+plugin can be handed those bytes.
+
+**A second Go backend.** ent is the runtime, whole. `predicate.Robot` and
+`predicate.Run` are unrelated named types with no common method set, so the Go
+target is ent-shaped end to end; Go over another store is a different target,
+not this one with a different backend. See the note on
+[target-specific backend questions](#target-specific-backend-questions).
+
+**Dialect-divergent output from `entsql`.** A dialect is a capability fact —
+`PartialIndex`, `MaxIndexArity` — and not a formatting one. The measured
+deployment runs *one* ent schema against SQLite and Postgres, which is a
+consumer arguing against divergence rather than for it.
+
+**A SQL DDL target.** ent owns migration. Emitting DDL beside it would make two
+sources of truth for one live physical schema, which is an operational hazard
+rather than a feature.
+
+**An OpenAPI or documentation target.** No consumer has asked. When one does,
+the cheaper path is likely not a target at all:
+[`ormcompat.Parse`](#reading-the-schema-from-your-own-plugin) hands any plugin
+calque's schema without calque's output.
+
 ## Emitting
 
 There is no formatter and no template engine. `internal/linew` is about forty
