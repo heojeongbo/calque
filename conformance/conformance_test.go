@@ -7,6 +7,7 @@ import (
 
 	"github.com/heojeongbo/calque/backend/dexie"
 	"github.com/heojeongbo/calque/backend/entsql"
+	"github.com/heojeongbo/calque/backend/grdb"
 	"github.com/heojeongbo/calque/backend/memory"
 	"github.com/heojeongbo/calque/calquetest"
 	"github.com/heojeongbo/calque/conformance"
@@ -14,6 +15,7 @@ import (
 	"github.com/heojeongbo/calque/ormcompat"
 	"github.com/heojeongbo/calque/target/gotarget"
 	"github.com/heojeongbo/calque/target/service"
+	"github.com/heojeongbo/calque/target/swifttarget"
 	"github.com/heojeongbo/calque/target/ts"
 )
 
@@ -62,6 +64,15 @@ func pairs() []conformance.Pair {
 			Registry: gen.NewRegistry().Target(gotarget.New()).Backend(entsql.New()),
 			Param:    "module=example.com,default_api_level=API_OPAQUE",
 			Files:    []string{"listable.proto", "listable_svc.proto"},
+		},
+		{
+			// The fourth target and the fourth backend, here because the
+			// sentence above says every combination this build ships and a
+			// build that grew one without growing a pair would make it false
+			// quietly.
+			Name:     "swift+grdb",
+			Config:   "version: 1\ntargets:\n  - {target: swift, backend: grdb}\n",
+			Registry: gen.NewRegistry().Target(swifttarget.New()).Backend(grdb.New()),
 		},
 		{
 			Name:     "service",

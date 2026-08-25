@@ -34,7 +34,7 @@ func (t *Target) emitEntity(g *gen.Generator, b StoreBackend, e *entity, runtime
 	}
 
 	f := tsw.New()
-	f.P(t.opts.Header)
+	gen.Preamble(f, t.opts.Header, "")
 	f.P()
 
 	hasWrites := w.add || w.patch || w.erase

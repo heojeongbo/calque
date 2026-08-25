@@ -164,6 +164,16 @@ func checkOperations(t *testing.T, p Pair, s *schema.Schema, reg *protoregistry.
 				t.Logf("%s declares list; the ts table does not emit it yet (by design, not omission)", e.FullName())
 				continue
 			}
+			if target == "swift" {
+				// The Swift target emits the record, its columns and its
+				// codecs, and no operation at all. That is the whole target as
+				// it stands -- a store's shape without a way to ask it
+				// anything -- so this is not one gap but the same gap five
+				// times, and naming it once per op is what keeps it from
+				// reading like an oversight in one of them.
+				t.Logf("%s declares %s; the swift target emits records and no operations yet", e.FullName(), op)
+				continue
+			}
 			if target != "service" && !vocabularyShaped(reg, e, op) {
 				continue
 			}

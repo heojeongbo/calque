@@ -17,7 +17,6 @@
 package entsql
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/heojeongbo/calque/gen"
@@ -48,6 +47,12 @@ type Options struct {
 	Table map[string]string `yaml:"table"`
 }
 
+func (o *Options) setDefaults() {
+	if o.Dialect == "" {
+		o.Dialect = DialectSQLite
+	}
+}
+
 // Backend is the ent/SQL backend.
 type Backend struct {
 	opts Options
@@ -58,17 +63,15 @@ func New() *Backend { return &Backend{opts: Options{Dialect: DialectSQLite}} }
 func (b *Backend) Name() string { return "entsql" }
 
 func (b *Backend) Configure(cfg *gen.Config, section string) error {
-	opts := Options{Dialect: DialectSQLite}
-	if _, err := cfg.Section(section, &opts); err != nil {
+	var opts Options
+	if err := gen.Claim(cfg, section, &opts, (*Options).setDefaults); err != nil {
 		return err
 	}
-	switch opts.Dialect {
-	case DialectSQLite, DialectPostgres, DialectMySQL:
-	case "":
-		opts.Dialect = DialectSQLite
-	default:
-		return fmt.Errorf("entsql: dialect %q is not sqlite, postgres or mysql", opts.Dialect)
+	if _, err := gen.OneOf("entsql", "dialect", opts.Dialect,
+		DialectSQLite, DialectSQLite, DialectPostgres, DialectMySQL); err != nil {
+		return err
 	}
+
 	b.opts = opts
 	return nil
 }
@@ -108,23 +111,14 @@ func (b *Backend) Capabilities() gen.Capabilities {
 // way — the same text the Dexie side stores. Conformance item 7 is that these
 // two agree, and they agree here by naming the same codec rather than by
 // coincidence.
-func (b *Backend) Codec(p schema.Prop) (gen.CodecName, error) {
-	switch p.Type() {
-	case schema.TypeUUID:
-		return gen.CodecUUIDString, nil
-	case schema.TypeTime:
-		return gen.CodecTimeNative, nil
-	case schema.TypeJSON:
-		return gen.CodecJSON, nil
-	case schema.TypeMessage:
-		if e, ok := p.(*schema.Edge); ok && e.Target() != nil && e.Target().Key() != nil {
-			return b.Codec(e.Target().Key())
-		}
-		return gen.CodecJSON, nil
-	default:
-		return gen.CodecIdentity, nil
-	}
+var codecs = gen.CodecTable{
+	schema.TypeUUID:    gen.CodecUUIDString,
+	schema.TypeTime:    gen.CodecTimeNative,
+	schema.TypeJSON:    gen.CodecJSON,
+	schema.TypeMessage: gen.CodecJSON,
 }
+
+func (b *Backend) Codec(p schema.Prop) (gen.CodecName, error) { return codecs.Codec(p), nil }
 
 // TableName is the physical table.
 //

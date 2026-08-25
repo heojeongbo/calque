@@ -1,0 +1,7 @@
+Book.g.swift
+Credential.g.swift
+Device.g.swift
+Holder.g.swift
+Shelf.g.swift
+Tenant.g.swift
+User.g.swift

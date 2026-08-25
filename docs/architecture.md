@@ -206,6 +206,14 @@ The one thing the core did with a lowering — checking every codec against the
 backend's own capabilities — survives as a direct walk over the schema's
 entities in `gen.Run`, with no intermediate structure to fill.
 
+`Table.Extra` was read exactly once before it went, and the episode is the
+argument for removing it rather than against. The Swift target took its table
+name from `Extra["table"]` — an `any`-valued map, so a renamed key would have
+printed `%!q(<nil>)` into a `.swift` file with nothing failing — while
+`grdb.TableName` was already there, on a backend that target had already
+asserted. It asks that instead. A bag that anything may fill and anything may
+read is a seam that goes stale quietly; a method on a named backend does not.
+
 Before that there were four more. `query.Derive` was a plan AST turning an
 entity into its lookups, arguments, guards and assignments, with tests and no
 callers — deleted for it, and back now that its caller exists: the TypeScript
@@ -215,6 +223,14 @@ item 2 closing in the order it should have been built the first time.
 still parses, because a schema that carries one is not wrong, but it is not
 carried any further. `Index.Refs()`, `StorePath.Equal()` and `tsw.Raw()` were
 written for a caller who never came.
+
+`Backend.StorePath` was very nearly a fourth. It was on the interface, the core
+never called it, and its one caller was a backend's own helper — while the Dexie
+backend computed the same edge path a second time, in its schema-string
+visitors, because that was easier than reaching for the answer it had already
+given. The two agreed only because every key in the corpus is `id`. The schema
+string reads `StorePath` now, which is what makes the entry on the interface a
+fact rather than a claim.
 
 A seam that has been unwired long enough to be documented as unwired is not a
 seam; it is a design nobody has had to keep honest. What returns, returns with

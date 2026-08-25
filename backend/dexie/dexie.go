@@ -13,7 +13,6 @@ package dexie
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/heojeongbo/calque/gen"
@@ -51,7 +50,7 @@ type Options struct {
 	//
 	// A list rather than a boolean, because a boolean would also accept the
 	// next shortfall, of some other kind, that nobody has looked at.
-	Accept []string `yaml:"accept"`
+	Accept gen.Accept `yaml:"accept"`
 }
 
 const (
@@ -60,6 +59,12 @@ const (
 	// CompatNone spells everything the way the row actually carries it.
 	CompatNone = "none"
 )
+
+func (o *Options) setDefaults() {
+	if o.Compat == "" {
+		o.Compat = CompatORMTS
+	}
+}
 
 // Backend is the Dexie backend.
 type Backend struct {
@@ -72,29 +77,16 @@ func New() *Backend { return &Backend{opts: Options{Compat: CompatORMTS}} }
 func (b *Backend) Name() string { return "dexie" }
 
 func (b *Backend) Configure(cfg *gen.Config, section string) error {
-	opts := Options{Compat: CompatORMTS}
-	if _, err := cfg.Section(section, &opts); err != nil {
+	var opts Options
+	if err := gen.Claim(cfg, section, &opts, (*Options).setDefaults); err != nil {
 		return err
 	}
-	switch opts.Compat {
-	case CompatORMTS, CompatNone:
-	case "":
-		opts.Compat = CompatORMTS
-	default:
-		return fmt.Errorf("dexie: compat %q is not %q or %q", opts.Compat, CompatORMTS, CompatNone)
+	if _, err := gen.OneOf("dexie", "compat", opts.Compat, CompatORMTS, CompatORMTS, CompatNone); err != nil {
+		return err
 	}
 
-	// A misspelled kind would accept nothing and look like it accepted
-	// something, which is the failure mode this whole option exists to avoid.
-	known := map[string]bool{}
-	for _, k := range gen.AllShortfallKinds() {
-		known[string(k)] = true
-	}
-	for _, name := range opts.Accept {
-		if !known[name] {
-			return fmt.Errorf("dexie: accept %q is not a shortfall kind\n\tcalque knows: %s",
-				name, strings.Join(gen.ShortfallKindNames(), ", "))
-		}
+	if err := opts.Accept.Validate("dexie"); err != nil {
+		return err
 	}
 
 	b.opts = opts
@@ -117,7 +109,7 @@ func (b *Backend) Accepts(kind gen.ShortfallKind) bool {
 	if !b.Strict() {
 		return true
 	}
-	return slices.Contains(b.opts.Accept, string(kind))
+	return b.opts.Accept.Accepts(kind)
 }
 
 // Capabilities states what IndexedDB can hold, not what calque wishes it could.
@@ -166,8 +158,9 @@ func (v pathVisitor) VisitField(f *schema.Field) (schema.StorePath, error) {
 }
 
 func (v pathVisitor) VisitEdge(e *schema.Edge) (schema.StorePath, error) {
-	if e.Target() == nil || e.Target().Key() == nil {
-		return nil, fmt.Errorf("%s points at an entity with no key", e.Name())
+	key, err := e.TargetKey()
+	if err != nil {
+		return nil, err
 	}
 	// Both components go through name(). The second one is read off the embedded
 	// ref, which protoc-gen-es builds from the same descriptor and therefore
@@ -176,7 +169,7 @@ func (v pathVisitor) VisitEdge(e *schema.Edge) (schema.StorePath, error) {
 	// `id`.
 	return schema.StorePath{
 		schema.StoreName(name(e, v.compat)),
-		schema.StoreName(name(e.Target().Key(), v.compat)),
+		schema.StoreName(name(key, v.compat)),
 	}, nil
 }
 
@@ -197,22 +190,15 @@ func (b *Backend) render(p schema.Prop) (string, error) {
 // The Go side of this ecosystem stores the same text, through google/uuid's
 // driver.Valuer, so the two agree by construction rather than by accident —
 // conformance item 7.
-func (b *Backend) Codec(p schema.Prop) (gen.CodecName, error) {
-	switch p.Type() {
-	case schema.TypeUUID:
-		return gen.CodecUUIDString, nil
-	case schema.TypeJSON:
-		return gen.CodecJSON, nil
-	case schema.TypeMessage:
-		// An edge is stored as its target's key, so its codec is the target's.
-		if e, ok := p.(*schema.Edge); ok && e.Target() != nil && e.Target().Key() != nil {
-			return b.Codec(e.Target().Key())
-		}
-		return gen.CodecJSON, nil
-	default:
-		return gen.CodecIdentity, nil
-	}
+// A time is absent from the table on purpose: IndexedDB holds a Date, so a
+// timestamp is stored as it arrives and identity is the honest answer.
+var codecs = gen.CodecTable{
+	schema.TypeUUID:    gen.CodecUUIDString,
+	schema.TypeJSON:    gen.CodecJSON,
+	schema.TypeMessage: gen.CodecJSON,
 }
+
+func (b *Backend) Codec(p schema.Prop) (gen.CodecName, error) { return codecs.Codec(p), nil }
 
 // DefaultRuntime is the npm package whose TableBase the generated code
 // extends when `ts.runtime` is not set.
@@ -275,11 +261,11 @@ func (b *Backend) SchemaString(e *schema.Entity) (string, error) {
 	}
 	sb.WriteString("&" + key)
 
-	for _, key := range e.Keys() {
-		if key == schema.Elem(e.Key()) {
+	for _, k := range e.Keys() {
+		if k == schema.Elem(e.Key()) {
 			continue
 		}
-		part, err := b.keyPart(key)
+		part, err := b.keyPart(k)
 		if err != nil {
 			return "", err
 		}
@@ -294,16 +280,18 @@ func (b *Backend) keyPart(key schema.Elem) (string, error) {
 
 type keyPartVisitor struct{ b *Backend }
 
-func (v keyPartVisitor) VisitField(f *schema.Field) (string, error) {
-	part, err := v.b.render(f)
-	if err != nil {
-		return "", err
-	}
-	return "&" + part, nil
-}
+func (v keyPartVisitor) VisitField(f *schema.Field) (string, error) { return v.unique(f) }
 
-func (v keyPartVisitor) VisitEdge(e *schema.Edge) (string, error) {
-	part, err := v.b.render(e)
+func (v keyPartVisitor) VisitEdge(e *schema.Edge) (string, error) { return v.unique(e) }
+
+// unique is a candidate key of its own: the path it lives at, marked unique.
+//
+// A field and an edge differ in where they live and not in what "&" means, and
+// that difference is the store path's to state. Two visitor arms that agreed on
+// the "&" and disagreed on nothing else were two chances to spell one of them
+// differently.
+func (v keyPartVisitor) unique(p schema.Prop) (string, error) {
+	part, err := v.b.render(p)
 	if err != nil {
 		return "", err
 	}

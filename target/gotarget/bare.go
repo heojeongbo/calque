@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	"github.com/heojeongbo/calque/gen"
 	"github.com/heojeongbo/calque/schema"
 )
 
@@ -121,8 +122,7 @@ func (e *emitter) emitBare() error {
 	for _, grp := range groups {
 		dir := strings.TrimSuffix(grp.path, "/"+lastSegment(grp.path))
 		gf := e.pg.NewGeneratedFile(grp.path, protogen.GoImportPath(dir))
-		gf.P(e.target.opts.Header)
-		gf.P("// source: ", grp.source)
+		gen.Preamble(gf, e.target.opts.Header, grp.source)
 		gf.P()
 		gf.P("package ", lastSegment(dir))
 		gf.P()
@@ -585,7 +585,7 @@ func (e *emitter) emitBareStore(sibling string) error {
 
 	dir := strings.TrimSuffix(sibling, "/"+lastSegment(sibling))
 	gf := e.pg.NewGeneratedFile(dir+"/store.g.go", protogen.GoImportPath(dir))
-	gf.P(e.target.opts.Header)
+	gen.Preamble(gf, e.target.opts.Header, "")
 	gf.P()
 	gf.P("package ", lastSegment(dir))
 	gf.P()
