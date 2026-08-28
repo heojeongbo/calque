@@ -231,6 +231,7 @@ func (e *emitter) emitPatch(gf *protogen.GeneratedFile, b *bare, m *protogen.Met
 	gf.P("\t}")
 	gf.P()
 	gf.P("\tq := s.Db.", name, ".Update().Where(p)")
+	e.emitNarrow(gf, b, "q", "\t")
 
 	if version != nil {
 		value, err := e.fromReq(gf, version, vOn, "req")

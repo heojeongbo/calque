@@ -1,0 +1,92 @@
+edition = "2023";
+
+// Package scopedtest is the scope vocabulary's fixture, and it carries one
+// entity per thing `scope` can say: the basis, a row one hop from it, a row
+// two hops from it, and a row that answers to nobody.
+//
+// The two-hop entity is the one worth having. A wall that only ever reaches
+// its basis directly is a wall that works by accident -- the interesting
+// failure is a path composed in the wrong order, which a single hop cannot
+// tell apart from the right one.
+package scopedtest;
+
+import "orm.proto";
+
+option features.field_presence = IMPLICIT;
+option go_package = "example.com/scopedtest/oas";
+
+// Org is the basis: the scope applies to it directly.
+message Org {
+  bytes id = 1 [(orm.field) = {
+    type: TYPE_UUID
+    key: true
+    default: ""
+  }];
+  string alias = 4 [(orm.field) = {
+    unique: true
+    default: ""
+  }];
+
+  option (orm.message) = {
+    rpc: {crud: true}
+    scope: {basis: true}
+  };
+}
+
+// Team is one hop from the basis.
+message Team {
+  bytes id = 1 [(orm.field) = {
+    type: TYPE_UUID
+    key: true
+    default: ""
+  }];
+  Org org = 2 [(orm.edge) = {}];
+  string name = 4 [(orm.field) = {default: ""}];
+
+  option (orm.message) = {
+    rpc: {
+      crud: true
+      list: {filters: [{name: "org", number: 2}]}
+    }
+    scope: {via: [{name: "org", number: 2}]}
+  };
+}
+
+// Member is two hops: its team's org.
+message Member {
+  bytes id = 1 [(orm.field) = {
+    type: TYPE_UUID
+    key: true
+    default: ""
+  }];
+  Team team = 2 [(orm.edge) = {}];
+  string handle = 4 [(orm.field) = {default: ""}];
+
+  option (orm.message) = {
+    rpc: {crud: true}
+    scope: {
+      via: [
+        {name: "team", number: 2},
+        {name: "org", number: 2}
+      ]
+    }
+  };
+}
+
+// Region answers to nobody, and has to say so.
+message Region {
+  bytes id = 1 [(orm.field) = {
+    type: TYPE_UUID
+    key: true
+    default: ""
+  }];
+  string code = 4 [(orm.field) = {
+    unique: true
+    default: ""
+  }];
+
+  option (orm.message) = {
+    rpc: {crud: true}
+    scope: {none: true}
+  };
+}

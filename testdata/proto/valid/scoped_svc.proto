@@ -1,0 +1,189 @@
+edition = "2023";
+
+// A service contract for scopedtest, hand-written like apptest's and
+// listable's, so the scope fixture exercises every read the wall has to reach:
+// Get, Patch, Erase and List.
+package scopedtest;
+
+import "google/protobuf/empty.proto";
+import "scoped.proto";
+
+option go_package = "example.com/scopedtest/oas";
+
+service OrgService {
+  // Add creates a new Org
+  rpc Add(OrgAddRequest) returns (Org);
+  // Get retrieves an Org
+  rpc Get(OrgGetRequest) returns (Org);
+  // Patch updates an existing Org
+  rpc Patch(OrgPatchRequest) returns (Org);
+  // Erase deletes an Org
+  rpc Erase(OrgRef) returns (google.protobuf.Empty);
+}
+
+message OrgAddRequest {
+  bytes id = 1;
+  string alias = 4;
+}
+
+message OrgRef {
+  oneof key {
+    bytes id = 1;
+    string alias = 4;
+  }
+}
+
+message OrgSelect {
+  bool all = 1;
+  bool alias = 4;
+}
+
+message OrgGetRequest {
+  OrgRef ref = 1;
+  OrgSelect select = 2;
+}
+
+message OrgPatchRequest {
+  OrgRef ref = 1;
+  string alias = 7;
+}
+
+service TeamService {
+  // Add creates a new Team
+  rpc Add(TeamAddRequest) returns (Team);
+  // Get retrieves a Team
+  rpc Get(TeamGetRequest) returns (Team);
+  // Patch updates an existing Team
+  rpc Patch(TeamPatchRequest) returns (Team);
+  // Erase deletes a Team
+  rpc Erase(TeamRef) returns (google.protobuf.Empty);
+  // List reads the Teams the filters match
+  rpc List(TeamListRequest) returns (TeamListResponse);
+}
+
+message TeamAddRequest {
+  bytes id = 1;
+  OrgRef org = 2;
+  string name = 4;
+}
+
+message TeamRef {
+  oneof key {
+    bytes id = 1;
+  }
+}
+
+message TeamSelect {
+  bool all = 1;
+  OrgSelect org = 2;
+  bool name = 4;
+}
+
+message TeamGetRequest {
+  TeamRef ref = 1;
+  TeamSelect select = 2;
+}
+
+message TeamPatchRequest {
+  TeamRef ref = 1;
+  OrgRef org = 3;
+  string name = 7;
+}
+
+message TeamFilter {
+  oneof kind {
+    TeamRef ref = 1;
+    OrgRef org = 2;
+  }
+}
+
+message TeamListRequest {
+  repeated TeamFilter filters = 1;
+  TeamSelect select = 2;
+  reserved 3, 4;
+  uint64 limit = 5 [
+    features.field_presence = IMPLICIT
+  ];
+}
+
+message TeamListResponse {
+  repeated Team items = 1;
+}
+
+service MemberService {
+  // Add creates a new Member
+  rpc Add(MemberAddRequest) returns (Member);
+  // Get retrieves a Member
+  rpc Get(MemberGetRequest) returns (Member);
+  // Patch updates an existing Member
+  rpc Patch(MemberPatchRequest) returns (Member);
+  // Erase deletes a Member
+  rpc Erase(MemberRef) returns (google.protobuf.Empty);
+}
+
+message MemberAddRequest {
+  bytes id = 1;
+  TeamRef team = 2;
+  string handle = 4;
+}
+
+message MemberRef {
+  oneof key {
+    bytes id = 1;
+  }
+}
+
+message MemberSelect {
+  bool all = 1;
+  TeamSelect team = 2;
+  bool handle = 4;
+}
+
+message MemberGetRequest {
+  MemberRef ref = 1;
+  MemberSelect select = 2;
+}
+
+message MemberPatchRequest {
+  MemberRef ref = 1;
+  TeamRef team = 3;
+  string handle = 7;
+}
+
+service RegionService {
+  // Add creates a new Region
+  rpc Add(RegionAddRequest) returns (Region);
+  // Get retrieves a Region
+  rpc Get(RegionGetRequest) returns (Region);
+  // Patch updates an existing Region
+  rpc Patch(RegionPatchRequest) returns (Region);
+  // Erase deletes a Region
+  rpc Erase(RegionRef) returns (google.protobuf.Empty);
+}
+
+message RegionAddRequest {
+  bytes id = 1;
+  string code = 4;
+}
+
+message RegionRef {
+  oneof key {
+    bytes id = 1;
+    string code = 4;
+  }
+}
+
+message RegionSelect {
+  bool all = 1;
+  bool code = 4;
+}
+
+message RegionGetRequest {
+  RegionRef ref = 1;
+  RegionSelect select = 2;
+}
+
+message RegionPatchRequest {
+  RegionRef ref = 1;
+  string code = 7;
+}

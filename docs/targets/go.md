@@ -49,6 +49,7 @@ whatever the entities inside are called.
 | `<pkg>/store.g.go` | one `Server` and one `Client` over every service |
 | `<pkg>/server/bare/<protofile>.g.go` | the server: `Add`, `Get`, `Patch`, `Erase`, `List` for an entity that declares it, and the helpers they need |
 | `<pkg>/server/bare/store.g.go` | a `Server` that constructs all of them from one `*ent.Client` |
+| `<pkg>/server/bare/scope.g.go` | the `Scope` interface — only when the schema declares [`scope`](../annotations.md#scope) |
 
 The conversion helpers have to live in the ent package, because they are methods
 on ent's own generated types.
@@ -217,6 +218,52 @@ not a swap. Set only `header` if you are not replacing anything.
 erases softly cannot have a unique index covering only its live rows, and calque
 will say so rather than create one that also covers the erased. Postgres caps a
 compound index at 32 members.
+
+## Narrowing
+
+A schema that declares [`scope`](../annotations.md#scope) gets a wall through
+every generated read. One interface is emitted, carrying one method — the
+basis's:
+
+```go
+type Scope interface {
+	OrgScope(ctx context.Context) (predicate.Org, error)
+}
+```
+
+**One method, not one per entity.** That is what declaring the path buys. The
+schema already says a `Member` reaches an `Org` through its `Team`, so the
+target derives the rest:
+
+```go
+func MemberScoped(ctx context.Context, sc Scope) (predicate.Member, error) {
+	// ...
+	return member.HasTeamWith(team.HasOrgWith(p)), nil
+}
+```
+
+An entity added next month arrives with its narrowing already derived, rather
+than with a method somebody has to remember to write — which is the failure
+a per-entity interface invites, because the compiler is satisfied by an
+implementation that narrows nothing.
+
+`<Entity>Scoped` is a package-level function on purpose. Hand-written queries
+— the ones no generator writes — narrow with the same function the generated
+ones use, because a wall only the generated reads honour is a wall with a door
+in it.
+
+Three things worth knowing:
+
+- **The scope is a constructor parameter, not an option.** An option can be
+  left off; a parameter cannot. `NewServer(db, nil)` is how a caller says it
+  means to run unscoped — the deployment writing to itself before anybody
+  exists, the resolver that authenticates the caller — and it reads that way
+  at the call site.
+- **`Add` is outside the wall.** A predicate narrows a `WHERE`, and an
+  `INSERT` has none. What a caller may create is a question for a layer above
+  this one.
+- **A schema that declares no scope emits exactly what it emitted before the
+  word existed** — no interface, no field, no calls. The goldens hold that.
 
 ## Optimistic locking
 

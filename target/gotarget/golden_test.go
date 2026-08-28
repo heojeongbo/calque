@@ -68,6 +68,7 @@ func TestGolden(t *testing.T) {
 	for _, files := range [][]string{
 		{"erased.proto", "erased_svc.proto"},
 		{"listable.proto", "listable_svc.proto"},
+		{"scoped.proto", "scoped_svc.proto"},
 	} {
 		more := generate(t, defaultConfig, files...)
 		for _, name := range more.Names() {

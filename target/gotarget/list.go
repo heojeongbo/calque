@@ -59,6 +59,10 @@ func (e *emitter) emitList(gf *protogen.GeneratedFile, b *bare, m *protogen.Meth
 
 	gf.P("func (s ", name, "ServiceServer) List(ctx ", ctx, ", req *", in, ") (*", out, ", error) {")
 	gf.P("\tq := s.Db.", name, ".Query()")
+	// Before the filters, not after: the scope is not one of the caller's
+	// conditions, and a listing whose filters happen to be empty is exactly
+	// the request that most needs the wall.
+	e.emitNarrow(gf, b, "q", "\t")
 	gf.P("\tfor _, f := range req.GetFilters() {")
 	gf.P("\t\tswitch f.", which, "() {")
 

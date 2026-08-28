@@ -188,8 +188,17 @@ func (e *emitter) emitBareEntity(gf *protogen.GeneratedFile, b *bare) error {
 	server := gf.QualifiedGoIdent(b.shape.msg.GoIdent.GoImportPath.Ident(b.svc.GoName + "Server"))
 	unimpl := gf.QualifiedGoIdent(b.shape.msg.GoIdent.GoImportPath.Ident("Unimplemented" + b.svc.GoName + "Server"))
 
+	// Scope is a field beside Db rather than an embedded struct, so that a
+	// composite literal naming Db by name -- which hand-written code in the
+	// same package does -- goes on compiling and simply carries no scope.
+	basis := e.scopeBasis()
+	scoped := basis != nil
+
 	gf.P("type ", name, "ServiceServer struct {")
 	gf.P("\tDb *", client)
+	if scoped {
+		gf.P("\tScope Scope")
+	}
 	gf.P("\t", unimpl)
 	gf.P("}")
 	gf.P()
@@ -197,10 +206,27 @@ func (e *emitter) emitBareEntity(gf *protogen.GeneratedFile, b *bare) error {
 	// A value receiver, and the constructor returns the interface rather than
 	// the struct. Both are load-bearing: hand-written code embeds this by value
 	// and assigns the result to an interface variable.
-	gf.P("func New", name, "ServiceServer(db *", client, ") ", server, " {")
-	gf.P("\treturn ", name, "ServiceServer{Db: db}")
+	//
+	// The scope is a required parameter rather than an option, because an
+	// option can be left off and a parameter cannot. Passing nil is how a
+	// caller says it means to run unscoped -- the deployment writing to itself
+	// before anybody exists, the resolver that authenticates the caller -- and
+	// it reads that way at the call site instead of being invisible.
+	if scoped {
+		gf.P("func New", name, "ServiceServer(db *", client, ", scope Scope) ", server, " {")
+		gf.P("\treturn ", name, "ServiceServer{Db: db, Scope: scope}")
+	} else {
+		gf.P("func New", name, "ServiceServer(db *", client, ") ", server, " {")
+		gf.P("\treturn ", name, "ServiceServer{Db: db}")
+	}
 	gf.P("}")
 	gf.P()
+
+	if scoped {
+		if err := e.emitScoped(gf, b, basis); err != nil {
+			return err
+		}
+	}
 
 	if m, ok := b.methods[schema.OpAdd]; ok {
 		if err := e.emitAdd(gf, b, m); err != nil {
@@ -250,6 +276,7 @@ func (e *emitter) emitGet(gf *protogen.GeneratedFile, b *bare, m *protogen.Metho
 	gf.P("\t} else {")
 	gf.P("\t\tq.Where(p)")
 	gf.P("\t}")
+	e.emitNarrow(gf, b, "q", "\t")
 	if b.shape.selIn != nil {
 		gf.P("\t", name, "SelectInit(q, req.Get", b.shape.selIn.GoName, "())")
 	}
@@ -285,6 +312,22 @@ func (e *emitter) emitErase(gf *protogen.GeneratedFile, b *bare, m *protogen.Met
 	gf.P("\t\treturn nil, err")
 	gf.P("\t}")
 	gf.P()
+	if b.entity.IsScoped() {
+		// The delete is built first so the scope can be added to it, rather
+		// than anded into p: an erase outside the scope has to match no rows,
+		// and the shortest way to be sure of that is for the condition to be
+		// on the statement that does the deleting.
+		gf.P("\td := s.Db.", name, ".Delete().Where(p)")
+		e.emitNarrow(gf, b, "d", "\t")
+		gf.P()
+		gf.P("\tif _, err := d.Exec(ctx); err != nil {")
+		gf.P("\t\treturn nil, err")
+		gf.P("\t}")
+		gf.P("\treturn nil, nil")
+		gf.P("}")
+		gf.P()
+		return
+	}
 	gf.P("\tif _, err := s.Db.", name, ".Delete().Where(p).Exec(ctx); err != nil {")
 	gf.P("\t\treturn nil, err")
 	gf.P("\t}")
@@ -594,12 +637,23 @@ func (e *emitter) emitBareStore(sibling string) error {
 	root := protogen.GoImportPath(path.Join(string(f.GoImportPath), e.target.opts.EntDir))
 	client := gf.QualifiedGoIdent(root.Ident("Client"))
 
+	basis := e.scopeBasis()
+	scoped := basis != nil
+
 	gf.P("type Server struct {")
 	gf.P("\tDb *", client)
+	if scoped {
+		gf.P("\tScope Scope")
+	}
 	gf.P("}")
 	gf.P()
-	gf.P("func NewServer(db *", client, ") Server {")
-	gf.P("\treturn Server{Db: db}")
+	if scoped {
+		gf.P("func NewServer(db *", client, ", scope Scope) Server {")
+		gf.P("\treturn Server{Db: db, Scope: scope}")
+	} else {
+		gf.P("func NewServer(db *", client, ") Server {")
+		gf.P("\treturn Server{Db: db}")
+	}
 	gf.P("}")
 	gf.P()
 
@@ -607,7 +661,15 @@ func (e *emitter) emitBareStore(sibling string) error {
 		svc, _ := e.service(en)
 		msg, _ := e.message(protoreflect.FullName(en.FullName()))
 		iface := gf.QualifiedGoIdent(msg.GoIdent.GoImportPath.Ident(svc.GoName + "Server"))
+		if scoped {
+			gf.P("func (s Server) ", en.Name(), "() ", iface, " { return New", en.Name(), "ServiceServer(s.Db, s.Scope) }")
+			continue
+		}
 		gf.P("func (s Server) ", en.Name(), "() ", iface, " { return New", en.Name(), "ServiceServer(s.Db) }")
+	}
+
+	if scoped {
+		return e.emitScopeContract(dir, basis)
 	}
 	return nil
 }
