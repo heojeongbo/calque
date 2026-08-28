@@ -9,6 +9,7 @@ import (
 	schema "entgo.io/ent/schema"
 	edge "entgo.io/ent/schema/edge"
 	field "entgo.io/ent/schema/field"
+	oas "example.com/scopedtest/oas"
 	uuid "github.com/google/uuid"
 )
 
@@ -107,5 +108,27 @@ func (Region) Fields() []ent.Field {
 func (Region) Annotations() []schema.Annotation {
 	return []schema.Annotation{
 		entsql.Annotation{Table: "region"},
+	}
+}
+
+type Ledger struct {
+	ent.Schema
+}
+
+func (Ledger) Fields() []ent.Field {
+	return []ent.Field{
+		field.UUID("id", uuid.UUID{}).
+			Unique().
+			Immutable(),
+		field.JSON("org", &oas.Org{}).
+			Optional(),
+		field.String("note").
+			Optional(),
+	}
+}
+
+func (Ledger) Annotations() []schema.Annotation {
+	return []schema.Annotation{
+		entsql.Annotation{Table: "ledger"},
 	}
 }

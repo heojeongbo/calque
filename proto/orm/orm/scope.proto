@@ -58,4 +58,20 @@ message Scope {
   // say -- a path of no hops is not a path, and an entity has no edge to
   // itself. Whatever the others reach by following edges, this one is.
   bool basis = 3;
+
+  // This entity is narrowed, but not by anything expressible here, so the
+  // application does it and the generator stays out of the way.
+  //
+  // It generates exactly what `none` generates, which is nothing, and it is a
+  // separate word anyway -- because they are different claims. `none` says
+  // these rows are everybody's. This says these rows are somebody's and the
+  // wall is somewhere else. Somebody auditing the schema has to be able to
+  // tell "public by design" from "go and check", and a comment cannot be
+  // grepped for with the confidence a declaration can.
+  //
+  // The real case it was added for: a tenant held as a JSON column rather than
+  // an edge, narrowed by a JSON-path predicate, and deliberately including the
+  // rows with no tenant at all -- an audit log's failed sign-ins, which belong
+  // to nobody yet and would otherwise be invisible to everybody.
+  bool elsewhere = 4;
 }

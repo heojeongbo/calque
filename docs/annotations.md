@@ -213,6 +213,7 @@ three words:
 | `basis: true` | this entity *is* what the others are narrowed against |
 | `via: [<Ref>, …]` | follow these edges, in order, to reach the basis |
 | `none: true` | narrows by nothing; every row is in scope for everybody |
+| `elsewhere: true` | narrowed, but by something this vocabulary cannot say, so the application does it |
 
 ```proto
 // The basis.
@@ -255,6 +256,15 @@ rename is loud. A field is refused here for the same reason it is in
 `list.filters` — narrowing by a scalar needs words this vocabulary does not
 have yet. A to-many edge is refused too: "in scope if any of them is" and "if
 all of them are" are different rules, and neither is safe to assume.
+
+`elsewhere` is the word for what those refusals leave over. It generates
+exactly what `none` generates, which is nothing, and it is a separate word
+anyway — because `none` says *these rows are everybody's* and `elsewhere` says
+*these rows are somebody's and the wall is somewhere else*. Auditing a schema
+means telling "public by design" from "go and check", and a comment cannot be
+grepped for with the confidence a declaration can. The Go target writes the
+distinction into its output too, so a reader of the generated server does not
+have to go back to the schema to learn the absence was deliberate.
 
 ## When you annotate nothing
 

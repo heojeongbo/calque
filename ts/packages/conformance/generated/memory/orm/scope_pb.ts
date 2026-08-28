@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file orm/scope.proto.
  */
 export const file_orm_scope: GenFile = /*@__PURE__*/
-  fileDesc("Cg9vcm0vc2NvcGUucHJvdG8SA29ybSI7CgVTY29wZRIVCgN2aWEYASADKAsyCC5vcm0uUmVmEgwKBG5vbmUYAiABKAgSDQoFYmFzaXMYAyABKAhCLFoqZ2l0aHViLmNvbS9wcm90b2J1Zi1vcm0vcHJvdG9idWYtb3JtL29ybXBiYghlZGl0aW9uc3DoBw", [file_orm_ref]);
+  fileDesc("Cg9vcm0vc2NvcGUucHJvdG8SA29ybSJOCgVTY29wZRIVCgN2aWEYASADKAsyCC5vcm0uUmVmEgwKBG5vbmUYAiABKAgSDQoFYmFzaXMYAyABKAgSEQoJZWxzZXdoZXJlGAQgASgIQixaKmdpdGh1Yi5jb20vcHJvdG9idWYtb3JtL3Byb3RvYnVmLW9ybS9vcm1wYmIIZWRpdGlvbnNw6Ac", [file_orm_ref]);
 
 /**
  * Scope says how a row is reached from whatever a read is narrowed by.
@@ -82,6 +82,26 @@ export type Scope = Message<"orm.Scope"> & {
    * @generated from field: bool basis = 3;
    */
   basis: boolean;
+
+  /**
+   * This entity is narrowed, but not by anything expressible here, so the
+   * application does it and the generator stays out of the way.
+   *
+   * It generates exactly what `none` generates, which is nothing, and it is a
+   * separate word anyway -- because they are different claims. `none` says
+   * these rows are everybody's. This says these rows are somebody's and the
+   * wall is somewhere else. Somebody auditing the schema has to be able to
+   * tell "public by design" from "go and check", and a comment cannot be
+   * grepped for with the confidence a declaration can.
+   *
+   * The real case it was added for: a tenant held as a JSON column rather than
+   * an edge, narrowed by a JSON-path predicate, and deliberately including the
+   * rows with no tenant at all -- an audit log's failed sign-ins, which belong
+   * to nobody yet and would otherwise be invisible to everybody.
+   *
+   * @generated from field: bool elsewhere = 4;
+   */
+  elsewhere: boolean;
 };
 
 /**

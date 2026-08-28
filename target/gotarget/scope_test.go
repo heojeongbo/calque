@@ -76,6 +76,21 @@ func TestScopeSkipsWhatAnswersToNobody(t *testing.T) {
 	require.NotContains(t, body, "RegionScoped(ctx, s.Scope)")
 }
 
+// TestScopeElsewhereIsSaidInTheOutput: `none` and `elsewhere` generate the same
+// nothing, and they are different claims. Somebody reading the generated
+// server to find out whether a read is walled should learn there that the
+// answer is deliberate, and which of the two it is.
+func TestScopeElsewhereIsSaidInTheOutput(t *testing.T) {
+	body := find(t, scopedFiles(t), "server/bare/scoped.g.go")
+
+	require.NotContains(t, body, "func LedgerScoped(")
+	require.NotContains(t, body, "LedgerScoped(ctx, s.Scope)")
+	require.Contains(t, body, "// Ledger is narrowed by the application, not here")
+
+	// Region says the other thing, and gets no such note.
+	require.NotContains(t, body, "// Region is narrowed by the application")
+}
+
 // TestScopeReachesEveryRead is the one that matters. A wall that Get honours
 // and List does not is not a wall; the whole failure this vocabulary exists to
 // prevent is a read nobody narrowed.

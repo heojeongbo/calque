@@ -8,6 +8,7 @@ import (
 	sqlgraph "entgo.io/ent/dialect/sql/sqlgraph"
 	oas "example.com/scopedtest/oas"
 	ent "example.com/scopedtest/oas/ent"
+	ledger "example.com/scopedtest/oas/ent/ledger"
 	member "example.com/scopedtest/oas/ent/member"
 	org "example.com/scopedtest/oas/ent/org"
 	predicate "example.com/scopedtest/oas/ent/predicate"
@@ -895,6 +896,184 @@ func RegionPick(req *oas.RegionRef) (predicate.Region, error) {
 		return region.CodeEQ(req.GetCode()), nil
 	case oas.RegionRef_Key_not_set_case:
 		return nil, status.Errorf(codes.InvalidArgument, "key not set: Region")
+	default:
+		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
+	}
+}
+
+type LedgerServiceServer struct {
+	Db    *ent.Client
+	Scope Scope
+	oas.UnimplementedLedgerServiceServer
+}
+
+func NewLedgerServiceServer(db *ent.Client, scope Scope) oas.LedgerServiceServer {
+	return LedgerServiceServer{Db: db, Scope: scope}
+}
+
+// Ledger is narrowed by the application, not here: its schema says
+// `scope: {elsewhere: true}` because the path cannot be written as edges.
+// There is no LedgerScoped, and the reads below do not narrow.
+
+func (s LedgerServiceServer) Add(ctx context.Context, req *oas.LedgerAddRequest) (*oas.Ledger, error) {
+	q := s.Db.Ledger.Create()
+	if req.HasId() {
+		if v, err := uuid.FromBytes(req.GetId()); err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
+		} else {
+			q.SetID(v)
+		}
+	} else {
+		q.SetID(uuid.New())
+	}
+	if req.HasOrg() {
+		q.SetOrg(req.GetOrg())
+	}
+	if req.HasNote() {
+		q.SetNote(req.GetNote())
+	} else {
+		q.SetNote("")
+	}
+
+	u, err := q.Save(ctx)
+	if err != nil {
+		if err, ok := err.(*ent.ConstraintError); ok && sqlgraph.IsUniqueConstraintError(err) {
+			return nil, status.Errorf(codes.AlreadyExists, "Ledger already exists: %s", err.Unwrap())
+		}
+		return nil, err
+	}
+
+	return u.Proto(), nil
+}
+
+func (s LedgerServiceServer) Get(ctx context.Context, req *oas.LedgerGetRequest) (*oas.Ledger, error) {
+	q := s.Db.Ledger.Query()
+
+	if p, err := LedgerPick(req.GetRef()); err != nil {
+		return nil, err
+	} else {
+		q.Where(p)
+	}
+	LedgerSelectInit(q, req.GetSelect())
+
+	v, err := q.Only(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return nil, status.Error(codes.NotFound, "Ledger not found")
+		}
+		return nil, err
+	}
+	return v.Proto(), nil
+}
+
+func selectLedgerKey(q *ent.LedgerQuery) {
+	q.Select(ledger.FieldID)
+}
+
+func LedgerSelectedFields(m *oas.LedgerSelect) []string {
+	if m.GetAll() {
+		return ledger.Columns
+	}
+
+	vs := make([]string, 0, len(ledger.Columns))
+	{
+		vs = append(vs, ledger.FieldID)
+	}
+	if m.GetOrg() {
+		vs = append(vs, ledger.FieldOrg)
+	}
+	if m.GetNote() {
+		vs = append(vs, ledger.FieldNote)
+	}
+
+	return vs
+}
+
+func LedgerSelect(q *ent.LedgerQuery, m *oas.LedgerSelect) {
+	if !m.GetAll() {
+		fields := LedgerSelectedFields(m)
+		q.Select(fields...)
+	}
+}
+
+func LedgerSelectInit(q *ent.LedgerQuery, m *oas.LedgerSelect) {
+	if m != nil {
+		LedgerSelect(q, m)
+	} else {
+	}
+}
+
+func (s LedgerServiceServer) Patch(ctx context.Context, req *oas.LedgerPatchRequest) (*oas.Ledger, error) {
+	p, err := LedgerPick(req.GetRef())
+	if err != nil {
+		return nil, err
+	}
+
+	q := s.Db.Ledger.Update().Where(p)
+	if req.HasOrg() {
+		q.SetOrg(req.GetOrg())
+	}
+	if req.HasNote() {
+		q.SetNote(req.GetNote())
+	}
+
+	if n, err := q.Save(ctx); err != nil {
+		return nil, err
+	} else if n == 0 {
+		return nil, status.Errorf(codes.NotFound, "not found")
+	}
+
+	return s.Get(ctx, req.GetRef().Pick())
+}
+
+func LedgerGetKey(ctx context.Context, db *ent.Client, ref *oas.LedgerRef) (uuid.UUID, error) {
+	var z uuid.UUID
+	if ref.HasId() {
+		if v, err := uuid.FromBytes(ref.GetId()); err != nil {
+			return z, status.Errorf(codes.InvalidArgument, "id: %s", err)
+		} else {
+			return v, nil
+		}
+	}
+
+	p, err := LedgerPick(ref)
+	if err != nil {
+		return z, err
+	}
+
+	v, err := db.Ledger.Query().Where(p).OnlyID(ctx)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return z, status.Error(codes.NotFound, "Ledger not found")
+		}
+		return z, err
+	}
+
+	return v, nil
+}
+
+func (s LedgerServiceServer) Erase(ctx context.Context, req *oas.LedgerRef) (*emptypb.Empty, error) {
+	p, err := LedgerPick(req)
+	if err != nil {
+		return nil, err
+	}
+
+	if _, err := s.Db.Ledger.Delete().Where(p).Exec(ctx); err != nil {
+		return nil, err
+	}
+	return nil, nil
+}
+
+func LedgerPick(req *oas.LedgerRef) (predicate.Ledger, error) {
+	switch req.WhichKey() {
+	case oas.LedgerRef_Id_case:
+		if v, err := uuid.FromBytes(req.GetId()); err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "id: %s", err)
+		} else {
+			return ledger.IDEQ(v), nil
+		}
+	case oas.LedgerRef_Key_not_set_case:
+		return nil, status.Errorf(codes.InvalidArgument, "key not set: Ledger")
 	default:
 		return nil, status.Errorf(codes.Unimplemented, "unknown type of key: %s", req.WhichKey())
 	}

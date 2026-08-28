@@ -220,3 +220,49 @@ func RegionGetById(v []byte) *RegionGetRequest {
 func RegionGetByCode(v string) *RegionGetRequest {
 	return RegionGetRequest_builder{Ref: RegionByCode(v)}.Build()
 }
+
+func (x *LedgerRef) Pick() *LedgerGetRequest {
+	return LedgerGetRequest_builder{Ref: x}.Build()
+}
+
+func (x *Ledger) Ref() *LedgerRef {
+	if v := x.GetId(); len(v) > 0 {
+		return LedgerById(v)
+	}
+
+	return nil
+}
+
+func (x *Ledger) Pick() *LedgerGetRequest {
+	return x.Ref().Pick()
+}
+
+func (x *LedgerRef) Picks(v *Ledger) bool {
+	switch x.WhichKey() {
+	case LedgerRef_Id_case:
+		return bytes.Equal(x.GetId(), v.GetId())
+	default:
+		return false
+	}
+}
+
+func (x *LedgerGetRequest) WithSelect(f func(s *LedgerSelect)) *LedgerGetRequest {
+	if !x.HasSelect() {
+		x.SetSelect(&LedgerSelect{})
+	}
+	f(x.GetSelect())
+	return x
+}
+
+func (x *Ledger) MarshalJSON() ([]byte, error) { return protojson.Marshal(x) }
+func (x *Ledger) UnmarshalJSON(b []byte) error { return protojson.Unmarshal(b, x) }
+
+func LedgerById(v []byte) *LedgerRef {
+	x := &LedgerRef{}
+	x.SetId(v)
+	return x
+}
+
+func LedgerGetById(v []byte) *LedgerGetRequest {
+	return LedgerGetRequest_builder{Ref: LedgerById(v)}.Build()
+}

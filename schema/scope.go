@@ -19,9 +19,22 @@ type ScopeSpec struct {
 	None bool
 	// Basis means this entity is what the others narrow against.
 	Basis bool
+	// Elsewhere means the application narrows it, by something this
+	// vocabulary cannot express.
+	Elsewhere bool
 	// Declared is whether the schema carried a scope at all.
 	Declared bool
 }
+
+// IsScopedElsewhere reports whether this entity is narrowed by the application
+// rather than here.
+//
+// It generates what `none` generates, which is nothing. It is asked separately
+// because the two are different claims -- one says these rows are everybody's,
+// the other says they are somebody's and the wall is somewhere else -- and a
+// target that wants to say so in its output needs to be able to tell them
+// apart.
+func (e *Entity) IsScopedElsewhere() bool { return e.spec.Scope.Elsewhere }
 
 // ScopePath is the edges from this entity to the basis, in declaration order.
 // Resolved by Build; empty for the basis itself and for an unscoped entity.
@@ -83,7 +96,7 @@ func requireScope(entities []*Entity, diags *Diagnostics) {
 		}
 		diags.At(e.FullName()).Hintf("{scope}",
 			"this schema narrows its reads, and this entity does not say how it is reached",
-			"say `scope: {via: [...]}` to name the edges that reach the basis, `scope: {basis: true}` if this is the basis, or `scope: {none: true}` if it answers to nobody")
+			"say `scope: {via: [...]}` to name the edges that reach the basis, `scope: {basis: true}` if this is the basis, `scope: {none: true}` if it answers to nobody, or `scope: {elsewhere: true}` if the application narrows it by something this vocabulary cannot say")
 	}
 
 	switch len(basis) {
@@ -128,12 +141,15 @@ func resolveScope(e *Entity, diags *Diagnostics) {
 	if sc.Basis {
 		said = append(said, "basis")
 	}
+	if sc.Elsewhere {
+		said = append(said, "elsewhere")
+	}
 	switch len(said) {
 	case 1:
 	case 0:
 		at.Hintf("{scope}",
 			"the scope is empty, and an empty scope does not say anything",
-			"say `via`, `basis`, or `none`; omitting the annotation entirely is what a forgotten entity looks like, so it cannot mean the same as one of them")
+			"say `via`, `basis`, `none`, or `elsewhere`; omitting the annotation entirely is what a forgotten entity looks like, so it cannot mean the same as one of them")
 		return
 	default:
 		at.Addf("{scope}", "%s are alternatives, but this says %s",

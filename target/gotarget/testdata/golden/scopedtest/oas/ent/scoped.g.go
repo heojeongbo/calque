@@ -40,3 +40,13 @@ func (e *Region) Proto() *oas.Region {
 	x.SetCode(e.Code)
 	return x
 }
+
+func (e *Ledger) Proto() *oas.Ledger {
+	x := &oas.Ledger{}
+	x.SetId(e.ID[:])
+	if e.Org != nil {
+		x.SetOrg(e.Org)
+	}
+	x.SetNote(e.Note)
+	return x
+}

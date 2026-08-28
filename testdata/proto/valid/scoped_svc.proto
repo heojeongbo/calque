@@ -187,3 +187,43 @@ message RegionPatchRequest {
   RegionRef ref = 1;
   string code = 7;
 }
+
+service LedgerService {
+  // Add creates a new Ledger
+  rpc Add(LedgerAddRequest) returns (Ledger);
+  // Get retrieves a Ledger
+  rpc Get(LedgerGetRequest) returns (Ledger);
+  // Patch updates an existing Ledger
+  rpc Patch(LedgerPatchRequest) returns (Ledger);
+  // Erase deletes a Ledger
+  rpc Erase(LedgerRef) returns (google.protobuf.Empty);
+}
+
+message LedgerAddRequest {
+  bytes id = 1;
+  Org org = 2;
+  string note = 4;
+}
+
+message LedgerRef {
+  oneof key {
+    bytes id = 1;
+  }
+}
+
+message LedgerSelect {
+  bool all = 1;
+  bool org = 2;
+  bool note = 4;
+}
+
+message LedgerGetRequest {
+  LedgerRef ref = 1;
+  LedgerSelect select = 2;
+}
+
+message LedgerPatchRequest {
+  LedgerRef ref = 1;
+  Org org = 3;
+  string note = 7;
+}

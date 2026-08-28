@@ -194,9 +194,10 @@ func parseRpc(o *ormopt.RpcOptions) schema.RpcSet {
 // thing this annotation has to do.
 func parseScope(o *ormopt.MessageOptions) schema.ScopeSpec {
 	spec := schema.ScopeSpec{
-		Declared: o.HasScope(),
-		None:     o.GetScope().GetNone(),
-		Basis:    o.GetScope().GetBasis(),
+		Declared:  o.HasScope(),
+		None:      o.GetScope().GetNone(),
+		Basis:     o.GetScope().GetBasis(),
+		Elsewhere: o.GetScope().GetElsewhere(),
 	}
 	for _, ref := range o.GetScope().GetVia() {
 		spec.Via = append(spec.Via, schema.Ref{

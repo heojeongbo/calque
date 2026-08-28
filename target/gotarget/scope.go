@@ -107,10 +107,19 @@ func (e *emitter) emitScopeContract(dir string, basis *schema.Entity) error {
 // with the same function the generated ones use. A wall that only the
 // generated reads honour is a wall with a door in it.
 func (e *emitter) emitScoped(gf *protogen.GeneratedFile, b *bare, basis *schema.Entity) error {
+	name := b.entity.Name()
 	if !b.entity.IsScoped() {
+		// Say it in the output too. Somebody reading the generated server to
+		// find out whether a read is walled should not have to go back to the
+		// schema to learn that the answer is deliberate.
+		if b.entity.IsScopedElsewhere() {
+			gf.P("// ", name, " is narrowed by the application, not here: its schema says")
+			gf.P("// `scope: {elsewhere: true}` because the path cannot be written as edges.")
+			gf.P("// There is no ", name, "Scoped, and the reads below do not narrow.")
+			gf.P()
+		}
 		return nil
 	}
-	name := b.entity.Name()
 	ctx := gf.QualifiedGoIdent(contextPkg.Ident("Context"))
 	pred := gf.QualifiedGoIdent(b.predPkg.Ident(name))
 

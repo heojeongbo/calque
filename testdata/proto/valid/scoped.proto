@@ -90,3 +90,21 @@ message Region {
     scope: {none: true}
   };
 }
+
+// Ledger is narrowed, but not by a path: it holds its org as an embedded
+// document rather than an edge, and the rows belonging to nobody yet are meant
+// to stay visible. The application does that; the schema says so.
+message Ledger {
+  bytes id = 1 [(orm.field) = {
+    type: TYPE_UUID
+    key: true
+    default: ""
+  }];
+  Org org = 2;
+  string note = 4 [(orm.field) = {default: ""}];
+
+  option (orm.message) = {
+    rpc: {crud: true}
+    scope: {elsewhere: true}
+  };
+}

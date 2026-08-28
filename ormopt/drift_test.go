@@ -38,6 +38,7 @@ var additions = struct {
 			"1 via message Ref",
 			"2 none bool ",
 			"3 basis bool ",
+			"4 elsewhere bool ",
 		},
 	},
 	fields: map[string][]string{

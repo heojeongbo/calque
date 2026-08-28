@@ -11,6 +11,7 @@ type Server interface {
 	Team() TeamServiceServer
 	Member() MemberServiceServer
 	Region() RegionServiceServer
+	Ledger() LedgerServiceServer
 }
 
 func RegisterServer(g *grpc.Server, s Server) {
@@ -18,6 +19,7 @@ func RegisterServer(g *grpc.Server, s Server) {
 	RegisterTeamServiceServer(g, s.Team())
 	RegisterMemberServiceServer(g, s.Member())
 	RegisterRegionServiceServer(g, s.Region())
+	RegisterLedgerServiceServer(g, s.Ledger())
 }
 
 type UnimplementedServer struct {
@@ -25,30 +27,35 @@ type UnimplementedServer struct {
 	TeamServer   TeamServiceServer
 	MemberServer MemberServiceServer
 	RegionServer RegionServiceServer
+	LedgerServer LedgerServiceServer
 }
 
 func (UnimplementedServer) Org() OrgServiceServer       { return UnimplementedOrgServiceServer{} }
 func (UnimplementedServer) Team() TeamServiceServer     { return UnimplementedTeamServiceServer{} }
 func (UnimplementedServer) Member() MemberServiceServer { return UnimplementedMemberServiceServer{} }
 func (UnimplementedServer) Region() RegionServiceServer { return UnimplementedRegionServiceServer{} }
+func (UnimplementedServer) Ledger() LedgerServiceServer { return UnimplementedLedgerServiceServer{} }
 
 type StaticServer struct {
 	OrgServer    OrgServiceServer
 	TeamServer   TeamServiceServer
 	MemberServer MemberServiceServer
 	RegionServer RegionServiceServer
+	LedgerServer LedgerServiceServer
 }
 
 func (s *StaticServer) Org() OrgServiceServer       { return s.OrgServer }
 func (s *StaticServer) Team() TeamServiceServer     { return s.TeamServer }
 func (s *StaticServer) Member() MemberServiceServer { return s.MemberServer }
 func (s *StaticServer) Region() RegionServiceServer { return s.RegionServer }
+func (s *StaticServer) Ledger() LedgerServiceServer { return s.LedgerServer }
 
 type Client interface {
 	Org() OrgServiceClient
 	Team() TeamServiceClient
 	Member() MemberServiceClient
 	Region() RegionServiceClient
+	Ledger() LedgerServiceClient
 }
 
 func NewClient(c *grpc.ClientConn) Client {
@@ -57,6 +64,7 @@ func NewClient(c *grpc.ClientConn) Client {
 		_Team:   NewTeamServiceClient(c),
 		_Member: NewMemberServiceClient(c),
 		_Region: NewRegionServiceClient(c),
+		_Ledger: NewLedgerServiceClient(c),
 	}
 }
 
@@ -65,9 +73,11 @@ type client struct {
 	_Team   TeamServiceClient
 	_Member MemberServiceClient
 	_Region RegionServiceClient
+	_Ledger LedgerServiceClient
 }
 
 func (c *client) Org() OrgServiceClient       { return c._Org }
 func (c *client) Team() TeamServiceClient     { return c._Team }
 func (c *client) Member() MemberServiceClient { return c._Member }
 func (c *client) Region() RegionServiceClient { return c._Region }
+func (c *client) Ledger() LedgerServiceClient { return c._Ledger }

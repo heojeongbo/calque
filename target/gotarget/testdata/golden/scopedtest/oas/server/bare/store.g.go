@@ -20,3 +20,4 @@ func (s Server) Org() oas.OrgServiceServer       { return NewOrgServiceServer(s.
 func (s Server) Team() oas.TeamServiceServer     { return NewTeamServiceServer(s.Db, s.Scope) }
 func (s Server) Member() oas.MemberServiceServer { return NewMemberServiceServer(s.Db, s.Scope) }
 func (s Server) Region() oas.RegionServiceServer { return NewRegionServiceServer(s.Db, s.Scope) }
+func (s Server) Ledger() oas.LedgerServiceServer { return NewLedgerServiceServer(s.Db, s.Scope) }

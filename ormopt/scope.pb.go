@@ -47,6 +47,7 @@ type Scope struct {
 	xxx_hidden_Via         *[]*Ref                `protobuf:"bytes,1,rep,name=via"`
 	xxx_hidden_None        bool                   `protobuf:"varint,2,opt,name=none"`
 	xxx_hidden_Basis       bool                   `protobuf:"varint,3,opt,name=basis"`
+	xxx_hidden_Elsewhere   bool                   `protobuf:"varint,4,opt,name=elsewhere"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -101,18 +102,30 @@ func (x *Scope) GetBasis() bool {
 	return false
 }
 
+func (x *Scope) GetElsewhere() bool {
+	if x != nil {
+		return x.xxx_hidden_Elsewhere
+	}
+	return false
+}
+
 func (x *Scope) SetVia(v []*Ref) {
 	x.xxx_hidden_Via = &v
 }
 
 func (x *Scope) SetNone(v bool) {
 	x.xxx_hidden_None = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
 }
 
 func (x *Scope) SetBasis(v bool) {
 	x.xxx_hidden_Basis = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+}
+
+func (x *Scope) SetElsewhere(v bool) {
+	x.xxx_hidden_Elsewhere = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
 }
 
 func (x *Scope) HasNone() bool {
@@ -129,6 +142,13 @@ func (x *Scope) HasBasis() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
+func (x *Scope) HasElsewhere() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
 func (x *Scope) ClearNone() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
 	x.xxx_hidden_None = false
@@ -137,6 +157,11 @@ func (x *Scope) ClearNone() {
 func (x *Scope) ClearBasis() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
 	x.xxx_hidden_Basis = false
+}
+
+func (x *Scope) ClearElsewhere() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Elsewhere = false
 }
 
 type Scope_builder struct {
@@ -169,6 +194,21 @@ type Scope_builder struct {
 	// say -- a path of no hops is not a path, and an entity has no edge to
 	// itself. Whatever the others reach by following edges, this one is.
 	Basis *bool
+	// This entity is narrowed, but not by anything expressible here, so the
+	// application does it and the generator stays out of the way.
+	//
+	// It generates exactly what `none` generates, which is nothing, and it is a
+	// separate word anyway -- because they are different claims. `none` says
+	// these rows are everybody's. This says these rows are somebody's and the
+	// wall is somewhere else. Somebody auditing the schema has to be able to
+	// tell "public by design" from "go and check", and a comment cannot be
+	// grepped for with the confidence a declaration can.
+	//
+	// The real case it was added for: a tenant held as a JSON column rather than
+	// an edge, narrowed by a JSON-path predicate, and deliberately including the
+	// rows with no tenant at all -- an audit log's failed sign-ins, which belong
+	// to nobody yet and would otherwise be invisible to everybody.
+	Elsewhere *bool
 }
 
 func (b0 Scope_builder) Build() *Scope {
@@ -177,12 +217,16 @@ func (b0 Scope_builder) Build() *Scope {
 	_, _ = b, x
 	x.xxx_hidden_Via = &b.Via
 	if b.None != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
 		x.xxx_hidden_None = *b.None
 	}
 	if b.Basis != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
 		x.xxx_hidden_Basis = *b.Basis
+	}
+	if b.Elsewhere != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		x.xxx_hidden_Elsewhere = *b.Elsewhere
 	}
 	return m0
 }
@@ -192,11 +236,12 @@ var File_calque_orm_scope_proto protoreflect.FileDescriptor
 const file_calque_orm_scope_proto_rawDesc = "" +
 	"\n" +
 	"\x16calque/orm/scope.proto\x12\n" +
-	"calque.orm\x1a\x14calque/orm/ref.proto\"T\n" +
+	"calque.orm\x1a\x14calque/orm/ref.proto\"r\n" +
 	"\x05Scope\x12!\n" +
 	"\x03via\x18\x01 \x03(\v2\x0f.calque.orm.RefR\x03via\x12\x12\n" +
 	"\x04none\x18\x02 \x01(\bR\x04none\x12\x14\n" +
-	"\x05basis\x18\x03 \x01(\bR\x05basisB%Z#github.com/heojeongbo/calque/ormoptb\beditionsp\xe8\a"
+	"\x05basis\x18\x03 \x01(\bR\x05basis\x12\x1c\n" +
+	"\telsewhere\x18\x04 \x01(\bR\telsewhereB%Z#github.com/heojeongbo/calque/ormoptb\beditionsp\xe8\a"
 
 var file_calque_orm_scope_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_calque_orm_scope_proto_goTypes = []any{
