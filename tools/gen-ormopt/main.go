@@ -25,6 +25,7 @@ var sources = []string{
 	"calque/orm/index.proto",
 	"calque/orm/ref.proto",
 	"calque/orm/rpc.proto",
+	"calque/orm/scope.proto",
 	"calque/orm/type.proto",
 }
 

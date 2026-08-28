@@ -26,6 +26,11 @@ type EntitySpec struct {
 	// OpList. Build resolves its filters.
 	List ListSpec
 
+	// Scope is how a row is reached from whatever a read is narrowed by.
+	// Build resolves its path, and requires one of every entity as soon as
+	// any entity has one.
+	Scope ScopeSpec
+
 	Source protoreflect.MessageDescriptor
 }
 
@@ -40,6 +45,7 @@ type Entity struct {
 	props       []Prop
 	elems       []Elem
 	listFilters []*Edge
+	scopePath   []*Edge
 }
 
 // NewEntity builds an entity. Build resolves its key, indexes and edges.

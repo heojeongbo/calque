@@ -180,6 +180,7 @@ func esCorpus() []string {
 		"orm/index.proto",
 		"orm/ref.proto",
 		"orm/rpc.proto",
+		"orm/scope.proto",
 		"orm/type.proto",
 	)
 }

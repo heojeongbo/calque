@@ -68,6 +68,7 @@ func parseEntity(md protoreflect.MessageDescriptor, generate bool, diags *schema
 		Indexes:  parseIndexes(opts, at),
 		Rpc:      parseRpc(opts.GetRpc()),
 		List:     parseList(opts.GetRpc()),
+		Scope:    parseScope(opts),
 		Source:   md,
 	})
 	if keyPtr != nil {
@@ -183,6 +184,27 @@ func parseRpc(o *ormopt.RpcOptions) schema.RpcSet {
 	// change nobody reviewed.
 	set[schema.OpList] = enabled(false, o.HasList(), o.GetList().GetDisabled())
 	return set
+}
+
+// parseScope reads the narrowing declaration. Build resolves the path, and
+// holds the rule that once any entity declares one, every entity must.
+//
+// Declared comes from presence rather than content: an absent scope and a
+// scope of all zeroes decode identically, and telling them apart is the one
+// thing this annotation has to do.
+func parseScope(o *ormopt.MessageOptions) schema.ScopeSpec {
+	spec := schema.ScopeSpec{
+		Declared: o.HasScope(),
+		None:     o.GetScope().GetNone(),
+		Basis:    o.GetScope().GetBasis(),
+	}
+	for _, ref := range o.GetScope().GetVia() {
+		spec.Via = append(spec.Via, schema.Ref{
+			Name:   schema.ProtoName(ref.GetName()),
+			Number: ref.GetNumber(),
+		})
+	}
+	return spec
 }
 
 // parseList reads the list declaration's filters. Build resolves them.

@@ -146,6 +146,7 @@ option (orm.message) = {
 | `disabled` | bool | not an entity after all |
 | `rpc` | `RpcOptions` | which operations exist |
 | `indexes` | repeated `Index` | indexes over more than one prop |
+| `scope` | `Scope` | what this entity answers to — see [below](#scope) |
 
 ### `rpc`
 
@@ -200,6 +201,60 @@ Two things worth knowing before you rely on an index:
   See [the TypeScript target](targets/typescript.md).
 - **`hidden: true` means the store gets the index and the API does not.** It is
   a constraint you want enforced without offering a lookup by it.
+
+### `scope`
+
+`scope` is calque's second addition, and it answers one question per entity:
+**how is a row reached from whatever a read is narrowed by?** Exactly one of
+three words:
+
+| | means |
+|---|---|
+| `basis: true` | this entity *is* what the others are narrowed against |
+| `via: [<Ref>, …]` | follow these edges, in order, to reach the basis |
+| `none: true` | narrows by nothing; every row is in scope for everybody |
+
+```proto
+// The basis.
+option (orm.message) = {rpc: {crud: true}, scope: {basis: true}};
+
+// One hop: this row's tenant.
+option (orm.message) = {
+  rpc: {crud: true}
+  scope: {via: [{name: "tenant", number: 2}]}
+};
+
+// Two hops: this row's robot's tenant.
+option (orm.message) = {
+  rpc: {crud: true}
+  scope: {via: [{name: "robot", number: 3}, {name: "tenant", number: 2}]}
+};
+```
+
+What it declares is the **path**, which is a property of the schema. It does
+not declare the **set** — which rows this caller may see — because that is a
+property of the caller and cannot be known at generation. The target emits a
+seam for it; see [the Go target](targets/go.md).
+
+Three things follow from how it is checked:
+
+- **A schema that never says `scope` is unchanged.** Narrowing is opt-in, and
+  a vocabulary should not make one application's problem everybody's.
+- **A schema where anything says `scope` must say it everywhere.** Once one
+  entity answers to something, silence stops being a default and starts being
+  an omission. The two mistakes are not the same size: an entity walled that
+  should not be shows an empty screen somebody reports within the hour, while
+  an entity left unwalled by accident serves one customer's rows to another
+  and nothing anywhere fails. So `none` has to be typed out — it is one word,
+  and it is the dangerous one.
+- **A path must arrive at the basis.** Ending one hop short narrows by the
+  wrong thing rather than by nothing, which is worse: it looks like it works.
+
+Hops are edges, and each is a [`Ref`](#ref--naming-by-name-and-number) so a
+rename is loud. A field is refused here for the same reason it is in
+`list.filters` — narrowing by a scalar needs words this vocabulary does not
+have yet. A to-many edge is refused too: "in scope if any of them is" and "if
+all of them are" are different rules, and neither is safe to assume.
 
 ## When you annotate nothing
 

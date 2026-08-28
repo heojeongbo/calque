@@ -10,6 +10,8 @@ import type { Ref } from "./ref_pb";
 import { file_orm_ref } from "./ref_pb";
 import type { RpcAdd, RpcErase, RpcGet, RpcList, RpcPatch } from "./rpc_pb";
 import { file_orm_rpc } from "./rpc_pb";
+import type { Scope } from "./scope_pb";
+import { file_orm_scope } from "./scope_pb";
 import type { Type } from "./type_pb";
 import { file_orm_type } from "./type_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -18,7 +20,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file orm/options.proto.
  */
 export const file_orm_options: GenFile = /*@__PURE__*/
-  fileDesc("ChFvcm0vb3B0aW9ucy5wcm90bxIDb3JtIrgBCgpScGNPcHRpb25zEhAKCGRpc2FibGVkGAEgASgIEgwKBGNydWQYAiABKAgSGAoDYWRkGBAgASgLMgsub3JtLlJwY0FkZBIYCgNnZXQYESABKAsyCy5vcm0uUnBjR2V0EhwKBXBhdGNoGBIgASgLMg0ub3JtLlJwY1BhdGNoEhwKBWVyYXNlGBMgASgLMg0ub3JtLlJwY0VyYXNlEhoKBGxpc3QYFCABKAsyDC5vcm0uUnBjTGlzdCJdCg5NZXNzYWdlT3B0aW9ucxIQCghkaXNhYmxlZBgBIAEoCBIcCgNycGMYAiABKAsyDy5vcm0uUnBjT3B0aW9ucxIbCgdpbmRleGVzGAMgAygLMgoub3JtLkluZGV4ItYBCgxGaWVsZE9wdGlvbnMSEAoIZGlzYWJsZWQYASABKAgSFwoEdHlwZRgCIAEoDjIJLm9ybS5UeXBlEgsKA2tleRgFIAEoCBIOCgZ1bmlxdWUYBiABKAgSEAoIbnVsbGFibGUYByABKAgSEQoJaW1tdXRhYmxlGAggASgIEg8KB2RlZmF1bHQYECABKAkSJAoHdmVyc2lvbhgRIAEoCzITLm9ybS5WZXJzaW9uT3B0aW9ucxIiCgZlcmFzZWQYEiABKAsyEi5vcm0uRXJhc2VkT3B0aW9ucyKVAQoLRWRnZU9wdGlvbnMSEAoIZGlzYWJsZWQYASABKAgSFgoEYmluZBgCIAEoCzIILm9ybS5SZWYSFgoEZnJvbRgDIAEoCzIILm9ybS5SZWYSDgoGdW5pcXVlGAYgASgIEhAKCG51bGxhYmxlGAcgASgIEhEKCWltbXV0YWJsZRgIIAEoCBIPCgdkZWZhdWx0GBAgASgJIhAKDlZlcnNpb25PcHRpb25zIg8KDUVyYXNlZE9wdGlvbnNCLFoqZ2l0aHViLmNvbS9wcm90b2J1Zi1vcm0vcHJvdG9idWYtb3JtL29ybXBiYghlZGl0aW9uc3DoBw", [file_orm_index, file_orm_ref, file_orm_rpc, file_orm_type]);
+  fileDesc("ChFvcm0vb3B0aW9ucy5wcm90bxIDb3JtIrgBCgpScGNPcHRpb25zEhAKCGRpc2FibGVkGAEgASgIEgwKBGNydWQYAiABKAgSGAoDYWRkGBAgASgLMgsub3JtLlJwY0FkZBIYCgNnZXQYESABKAsyCy5vcm0uUnBjR2V0EhwKBXBhdGNoGBIgASgLMg0ub3JtLlJwY1BhdGNoEhwKBWVyYXNlGBMgASgLMg0ub3JtLlJwY0VyYXNlEhoKBGxpc3QYFCABKAsyDC5vcm0uUnBjTGlzdCJ4Cg5NZXNzYWdlT3B0aW9ucxIQCghkaXNhYmxlZBgBIAEoCBIcCgNycGMYAiABKAsyDy5vcm0uUnBjT3B0aW9ucxIbCgdpbmRleGVzGAMgAygLMgoub3JtLkluZGV4EhkKBXNjb3BlGBQgASgLMgoub3JtLlNjb3BlItYBCgxGaWVsZE9wdGlvbnMSEAoIZGlzYWJsZWQYASABKAgSFwoEdHlwZRgCIAEoDjIJLm9ybS5UeXBlEgsKA2tleRgFIAEoCBIOCgZ1bmlxdWUYBiABKAgSEAoIbnVsbGFibGUYByABKAgSEQoJaW1tdXRhYmxlGAggASgIEg8KB2RlZmF1bHQYECABKAkSJAoHdmVyc2lvbhgRIAEoCzITLm9ybS5WZXJzaW9uT3B0aW9ucxIiCgZlcmFzZWQYEiABKAsyEi5vcm0uRXJhc2VkT3B0aW9ucyKVAQoLRWRnZU9wdGlvbnMSEAoIZGlzYWJsZWQYASABKAgSFgoEYmluZBgCIAEoCzIILm9ybS5SZWYSFgoEZnJvbRgDIAEoCzIILm9ybS5SZWYSDgoGdW5pcXVlGAYgASgIEhAKCG51bGxhYmxlGAcgASgIEhEKCWltbXV0YWJsZRgIIAEoCBIPCgdkZWZhdWx0GBAgASgJIhAKDlZlcnNpb25PcHRpb25zIg8KDUVyYXNlZE9wdGlvbnNCLFoqZ2l0aHViLmNvbS9wcm90b2J1Zi1vcm0vcHJvdG9idWYtb3JtL29ybXBiYghlZGl0aW9uc3DoBw", [file_orm_index, file_orm_ref, file_orm_rpc, file_orm_scope, file_orm_type]);
 
 /**
  * @generated from message orm.RpcOptions
@@ -90,6 +92,17 @@ export type MessageOptions = Message<"orm.MessageOptions"> & {
    * @generated from field: repeated orm.Index indexes = 3;
    */
   indexes: Index[];
+
+  /**
+   * 20 is calque's, not upstream's, on the same terms as RpcOptions.list: the
+   * drift tests hold the number against a future upstream release claiming
+   * it. It sits beside `rpc` rather than under it because it is not about
+   * which operations exist -- it is about what this entity answers to, which
+   * every read has to honour whether or not the operation was generated.
+   *
+   * @generated from field: orm.Scope scope = 20;
+   */
+  scope?: Scope | undefined;
 };
 
 /**

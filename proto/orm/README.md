@@ -2,10 +2,11 @@
 
 This tree is calque's published superset of the upstream `orm` vocabulary
 (`buf.build/orm/orm`): every message, field and number upstream has, exactly,
-plus what calque added — today `RpcOptions.list = 20` and `RpcList`. A schema
-that only uses upstream's words can keep importing upstream; a schema that
-says `list` imports this tree instead, and nothing else about it changes —
-extensions resolve by number, and the numbers agree.
+plus what calque added — today `RpcOptions.list = 20` and `RpcList`,
+`MessageOptions.scope = 20` and `Scope`. A schema that only uses upstream's
+words can keep importing upstream; a schema that says `list` or `scope`
+imports this tree instead, and nothing else about it changes — extensions
+resolve by number, and the numbers agree.
 
 Two drift tests hold the promise. `ormopt`'s upstream comparison asserts this
 shape is upstream plus exactly the additions it names, so an upstream release

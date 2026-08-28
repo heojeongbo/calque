@@ -34,10 +34,18 @@ var additions = struct {
 			"1 disabled bool ",
 			"2 filters message Ref",
 		},
+		"Scope": {
+			"1 via message Ref",
+			"2 none bool ",
+			"3 basis bool ",
+		},
 	},
 	fields: map[string][]string{
 		"RpcOptions": {
 			"20 list message RpcList",
+		},
+		"MessageOptions": {
+			"20 scope message Scope",
 		},
 	},
 }
@@ -62,6 +70,7 @@ func TestVendoredIsUpstreamPlusAdditions(t *testing.T) {
 		"calque/orm/index.proto",
 		"calque/orm/ref.proto",
 		"calque/orm/rpc.proto",
+		"calque/orm/scope.proto",
 		"calque/orm/type.proto",
 	)
 	upstream := shapeOf(t, []string{"../testdata/proto/_upstream"},
@@ -115,6 +124,7 @@ func TestGeneratedMatchesProto(t *testing.T) {
 		"calque/orm/index.proto",
 		"calque/orm/ref.proto",
 		"calque/orm/rpc.proto",
+		"calque/orm/scope.proto",
 		"calque/orm/type.proto",
 	)
 
@@ -276,6 +286,7 @@ func TestUserFacingMatchesVendored(t *testing.T) {
 		"calque/orm/index.proto",
 		"calque/orm/ref.proto",
 		"calque/orm/rpc.proto",
+		"calque/orm/scope.proto",
 		"calque/orm/type.proto",
 	)
 	user := shapeOf(t, []string{"../proto/orm"},
@@ -284,6 +295,7 @@ func TestUserFacingMatchesVendored(t *testing.T) {
 		"orm/index.proto",
 		"orm/ref.proto",
 		"orm/rpc.proto",
+		"orm/scope.proto",
 		"orm/type.proto",
 	)
 

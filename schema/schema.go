@@ -83,6 +83,12 @@ func Build(entities []*Entity) (*Schema, error) {
 	for _, e := range entities {
 		resolveList(e, &diags)
 	}
+	// requireScope runs before resolveScope so that a schema missing the
+	// basis says so once, rather than once per path that fails to reach it.
+	requireScope(entities, &diags)
+	for _, e := range entities {
+		resolveScope(e, &diags)
+	}
 	for _, e := range entities {
 		resolveBackReferences(e, &diags)
 	}

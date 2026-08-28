@@ -5,6 +5,7 @@ package calque.orm;
 import "calque/orm/index.proto";
 import "calque/orm/ref.proto";
 import "calque/orm/rpc.proto";
+import "calque/orm/scope.proto";
 import "calque/orm/type.proto";
 
 option go_package = "github.com/heojeongbo/calque/ormopt";
@@ -31,6 +32,13 @@ message MessageOptions {
 
   RpcOptions rpc = 2;
   repeated Index indexes = 3;
+
+  // 20 is calque's, not upstream's, on the same terms as RpcOptions.list: the
+  // drift tests hold the number against a future upstream release claiming
+  // it. It sits beside `rpc` rather than under it because it is not about
+  // which operations exist -- it is about what this entity answers to, which
+  // every read has to honour whether or not the operation was generated.
+  Scope scope = 20;
 }
 
 message FieldOptions {
