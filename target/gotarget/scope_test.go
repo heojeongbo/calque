@@ -113,6 +113,32 @@ func TestScopeIsCarriedNotOptional(t *testing.T) {
 		"an unscoped entity still comes from the same aggregate")
 }
 
+// TestScopeFailsClosedWhenMissing: the constructors take a scope, so a nil one
+// means a composite literal skipped it. That used to be a server with no wall
+// and no complaint, which is the failure the whole annotation exists to
+// prevent, so it refuses to read instead of quietly widening.
+func TestScopeFailsClosedWhenMissing(t *testing.T) {
+	files := scopedFiles(t)
+	contract := find(t, files, "server/bare/scope.g.go")
+	entity := find(t, files, "server/bare/scoped.g.go")
+
+	require.Contains(t, contract, "var ErrNoScope = errors.New(")
+	require.Contains(t, entity, "return nil, ErrNoScope")
+	require.NotRegexp(t, `if sc == nil \{\n\t\treturn nil, nil\n`, entity,
+		"a missing scope must not read as no narrowing")
+}
+
+// TestUnscopedIsSaidOutLoud: running without a wall is legitimate -- the
+// deployment seeding itself, the resolver that authenticates the caller the
+// scope is about -- and it should be a value somebody wrote, not an absence.
+func TestUnscopedIsSaidOutLoud(t *testing.T) {
+	contract := find(t, scopedFiles(t), "server/bare/scope.g.go")
+
+	require.Contains(t, contract, "type Unscoped struct{}")
+	require.Contains(t, contract,
+		"func (Unscoped) OrgScope(context.Context) (predicate.Org, error) { return nil, nil }")
+}
+
 // TestUnscopedSchemaIsUnchanged: narrowing is opt-in, and a schema that never
 // says the word must emit what it emitted before there was one.
 func TestUnscopedSchemaIsUnchanged(t *testing.T) {

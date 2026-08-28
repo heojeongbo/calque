@@ -11,6 +11,8 @@ import (
 	"github.com/heojeongbo/calque/schema"
 )
 
+var errorsPkg = protogen.GoImportPath("errors")
+
 // scopeBasis is the entity every other one is narrowed against, or nil when
 // this schema does not narrow at all.
 //
@@ -72,6 +74,29 @@ func (e *emitter) emitScopeContract(dir string, basis *schema.Entity) error {
 	gf.P("type Scope interface {")
 	gf.P("\t", scopeMethod(basis), "(ctx ", ctx, ") (", pred, ", error)")
 	gf.P("}")
+	gf.P()
+
+	gf.P("// Unscoped narrows nothing, for the reads that genuinely precede or")
+	gf.P("// produce the answer: the deployment writing to itself before anybody")
+	gf.P("// exists, the resolver that authenticates the caller the scope is about.")
+	gf.P("//")
+	gf.P("// It is a type rather than a nil because running without a wall should be")
+	gf.P("// something somebody wrote down. A missing scope is a wiring mistake and")
+	gf.P("// answers ErrNoScope; this is how you say you meant it.")
+	gf.P("type Unscoped struct{}")
+	gf.P()
+	gf.P("func (Unscoped) ", scopeMethod(basis), "(", ctx, ") (", pred, ", error) { return nil, nil }")
+	gf.P()
+
+	errorsNew := gf.QualifiedGoIdent(errorsPkg.Ident("New"))
+	gf.P("// ErrNoScope is what a read answers when its server was built without a")
+	gf.P("// scope at all.")
+	gf.P("//")
+	gf.P("// The constructors take one as a parameter, so the only way here is a")
+	gf.P("// composite literal that named Db and stopped. That used to be a server")
+	gf.P("// with no wall and no complaint; it is now a server that refuses to read.")
+	gf.P("// Failing closed is the only safe direction: the alternative returns rows.")
+	gf.P("var ErrNoScope = ", errorsNew, "(\"server built without a scope: pass one, or Unscoped{} to mean it\")")
 	return nil
 }
 
@@ -96,12 +121,13 @@ func (e *emitter) emitScoped(gf *protogen.GeneratedFile, b *bare, basis *schema.
 		gf.P("// derived from the path its schema declares.")
 	}
 	gf.P("//")
-	gf.P("// A nil scope narrows nothing. It has to be passed deliberately -- the")
-	gf.P("// constructors take one rather than defaulting -- so it reads in the")
-	gf.P("// wiring as a decision rather than happening as an omission.")
+	gf.P("// A missing scope is refused rather than treated as no narrowing: the")
+	gf.P("// constructors take one, so a nil here means a composite literal skipped")
+	gf.P("// it, and a read that quietly widens is the failure this whole annotation")
+	gf.P("// exists to prevent. Say Unscoped{} to mean it.")
 	gf.P("func ", name, "Scoped(ctx ", ctx, ", sc Scope) (", pred, ", error) {")
 	gf.P("\tif sc == nil {")
-	gf.P("\t\treturn nil, nil")
+	gf.P("\t\treturn nil, ErrNoScope")
 	gf.P("\t}")
 	gf.P("\tp, err := sc.", scopeMethod(basis), "(ctx)")
 	gf.P("\tif err != nil {")

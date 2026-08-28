@@ -33,12 +33,13 @@ func NewOrgServiceServer(db *ent.Client, scope Scope) oas.OrgServiceServer {
 // OrgScoped is the predicate that narrows a read of Org,
 // which is the basis: the scope applies to it directly.
 //
-// A nil scope narrows nothing. It has to be passed deliberately -- the
-// constructors take one rather than defaulting -- so it reads in the
-// wiring as a decision rather than happening as an omission.
+// A missing scope is refused rather than treated as no narrowing: the
+// constructors take one, so a nil here means a composite literal skipped
+// it, and a read that quietly widens is the failure this whole annotation
+// exists to prevent. Say Unscoped{} to mean it.
 func OrgScoped(ctx context.Context, sc Scope) (predicate.Org, error) {
 	if sc == nil {
-		return nil, nil
+		return nil, ErrNoScope
 	}
 	p, err := sc.OrgScope(ctx)
 	if err != nil {
@@ -237,12 +238,13 @@ func NewTeamServiceServer(db *ent.Client, scope Scope) oas.TeamServiceServer {
 // TeamScoped is the predicate that narrows a read of Team,
 // derived from the path its schema declares.
 //
-// A nil scope narrows nothing. It has to be passed deliberately -- the
-// constructors take one rather than defaulting -- so it reads in the
-// wiring as a decision rather than happening as an omission.
+// A missing scope is refused rather than treated as no narrowing: the
+// constructors take one, so a nil here means a composite literal skipped
+// it, and a read that quietly widens is the failure this whole annotation
+// exists to prevent. Say Unscoped{} to mean it.
 func TeamScoped(ctx context.Context, sc Scope) (predicate.Team, error) {
 	if sc == nil {
-		return nil, nil
+		return nil, ErrNoScope
 	}
 	p, err := sc.OrgScope(ctx)
 	if err != nil {
@@ -515,12 +517,13 @@ func NewMemberServiceServer(db *ent.Client, scope Scope) oas.MemberServiceServer
 // MemberScoped is the predicate that narrows a read of Member,
 // derived from the path its schema declares.
 //
-// A nil scope narrows nothing. It has to be passed deliberately -- the
-// constructors take one rather than defaulting -- so it reads in the
-// wiring as a decision rather than happening as an omission.
+// A missing scope is refused rather than treated as no narrowing: the
+// constructors take one, so a nil here means a composite literal skipped
+// it, and a read that quietly widens is the failure this whole annotation
+// exists to prevent. Say Unscoped{} to mean it.
 func MemberScoped(ctx context.Context, sc Scope) (predicate.Member, error) {
 	if sc == nil {
-		return nil, nil
+		return nil, ErrNoScope
 	}
 	p, err := sc.OrgScope(ctx)
 	if err != nil {

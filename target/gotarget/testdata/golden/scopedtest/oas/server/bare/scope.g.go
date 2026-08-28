@@ -4,6 +4,7 @@ package bare
 
 import (
 	context "context"
+	errors "errors"
 	predicate "example.com/scopedtest/oas/ent/predicate"
 )
 
@@ -21,3 +22,23 @@ import (
 type Scope interface {
 	OrgScope(ctx context.Context) (predicate.Org, error)
 }
+
+// Unscoped narrows nothing, for the reads that genuinely precede or
+// produce the answer: the deployment writing to itself before anybody
+// exists, the resolver that authenticates the caller the scope is about.
+//
+// It is a type rather than a nil because running without a wall should be
+// something somebody wrote down. A missing scope is a wiring mistake and
+// answers ErrNoScope; this is how you say you meant it.
+type Unscoped struct{}
+
+func (Unscoped) OrgScope(context.Context) (predicate.Org, error) { return nil, nil }
+
+// ErrNoScope is what a read answers when its server was built without a
+// scope at all.
+//
+// The constructors take one as a parameter, so the only way here is a
+// composite literal that named Db and stopped. That used to be a server
+// with no wall and no complaint; it is now a server that refuses to read.
+// Failing closed is the only safe direction: the alternative returns rows.
+var ErrNoScope = errors.New("server built without a scope: pass one, or Unscoped{} to mean it")

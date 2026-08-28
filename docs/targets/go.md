@@ -254,11 +254,14 @@ in it.
 
 Three things worth knowing:
 
-- **The scope is a constructor parameter, not an option.** An option can be
-  left off; a parameter cannot. `NewServer(db, nil)` is how a caller says it
-  means to run unscoped — the deployment writing to itself before anybody
-  exists, the resolver that authenticates the caller — and it reads that way
-  at the call site.
+- **The scope is a constructor parameter, not an option**, because an option
+  can be left off and a parameter cannot. Running without a wall is
+  legitimate — the deployment seeding itself before anybody exists, the
+  resolver that authenticates the caller the scope is *about* — and it is
+  spelled `NewServer(db, Unscoped{})`, a value somebody wrote rather than an
+  absence. A server built by a composite literal that named `Db` and stopped
+  has a nil scope, and every read answers `ErrNoScope` rather than quietly
+  widening.
 - **`Add` is outside the wall.** A predicate narrows a `WHERE`, and an
   `INSERT` has none. What a caller may create is a question for a layer above
   this one.

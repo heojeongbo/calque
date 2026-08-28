@@ -190,7 +190,9 @@ func (e *emitter) emitBareEntity(gf *protogen.GeneratedFile, b *bare) error {
 
 	// Scope is a field beside Db rather than an embedded struct, so that a
 	// composite literal naming Db by name -- which hand-written code in the
-	// same package does -- goes on compiling and simply carries no scope.
+	// same package does -- goes on compiling. It does not go on reading:
+	// a server built that way has a nil scope, and every read answers
+	// ErrNoScope until somebody passes one or says Unscoped{}.
 	basis := e.scopeBasis()
 	scoped := basis != nil
 
