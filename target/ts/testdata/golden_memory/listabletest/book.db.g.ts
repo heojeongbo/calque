@@ -49,7 +49,7 @@ export class TableService extends TableBase<Desc> implements Partial<BookService
 		}
 	}
 
-	_by(key: NonNullable<MessageInitShape<typeof BookRefSchema>["key"]>): Key | Record<string, unknown> {
+	_by(key: NonNullable<MessageInitShape<typeof BookRefSchema>["key"]>): Key | { [k: string]: unknown } {
 		switch(key.case) {
 			case "id": {
 				const k = uuid.u8_str(key.value);
@@ -63,7 +63,7 @@ export class TableService extends TableBase<Desc> implements Partial<BookService
 
 	async add(req: MessageInitShape<typeof BookAddRequestSchema>): Promise<Book> {
 		req = create(BookAddRequestSchema, req);
-		const w: Record<string, unknown> = {};
+		const w: { [k: string]: unknown } = {};
 		w.id = isFieldSet(req, BookAddRequestSchema.field.id) ? req.id : uuid.str_u8(crypto.randomUUID());
 		if(!isFieldSet(req, BookAddRequestSchema.field.shelf)) throw this._err("shelf required", Code.InvalidArgument);
 		if(req.shelf?.key?.case !== "id") throw this._err("shelf: only a primary-key ref is supported", Code.Unimplemented);
@@ -79,7 +79,7 @@ export class TableService extends TableBase<Desc> implements Partial<BookService
 		const key = req.ref?.key;
 		if(key === undefined) throw this._err("key undefined", Code.InvalidArgument);
 		return this._update(this._by(key), u => {
-			const w = { ...u } as Record<string, unknown>;
+			const w = { ...u } as { [k: string]: unknown };
 			delete w.$typeName;
 			delete w.$unknown;
 			if(isFieldSet(req, BookPatchRequestSchema.field.shelf)) {

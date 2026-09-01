@@ -55,7 +55,7 @@ export class TableService extends TableBase<Desc> implements Partial<HolderServi
 		}
 	}
 
-	_by(key: NonNullable<MessageInitShape<typeof HolderRefSchema>["key"]>): Key | Record<string, unknown> {
+	_by(key: NonNullable<MessageInitShape<typeof HolderRefSchema>["key"]>): Key | { [k: string]: unknown } {
 		switch(key.case) {
 			case "id": {
 				const k = uuid.u8_str(key.value);
@@ -72,7 +72,7 @@ export class TableService extends TableBase<Desc> implements Partial<HolderServi
 
 	async add(req: MessageInitShape<typeof HolderAddRequestSchema>): Promise<Holder> {
 		req = create(HolderAddRequestSchema, req);
-		const w: Record<string, unknown> = {};
+		const w: { [k: string]: unknown } = {};
 		w.id = isFieldSet(req, HolderAddRequestSchema.field.id) ? req.id : uuid.str_u8(crypto.randomUUID());
 		if(isFieldSet(req, HolderAddRequestSchema.field.alias)) w.alias = req.alias;
 		const v = create(HolderSchema, w as MessageInitShape<Desc>);
@@ -85,7 +85,7 @@ export class TableService extends TableBase<Desc> implements Partial<HolderServi
 		const key = req.ref?.key;
 		if(key === undefined) throw this._err("key undefined", Code.InvalidArgument);
 		return this._update(this._by(key), u => {
-			const w = { ...u } as Record<string, unknown>;
+			const w = { ...u } as { [k: string]: unknown };
 			delete w.$typeName;
 			delete w.$unknown;
 			if(isFieldSet(req, HolderPatchRequestSchema.field.alias)) w.alias = req.alias;

@@ -63,7 +63,7 @@ export class TableService extends TableBase<Desc> implements Partial<DeviceServi
 		}
 	}
 
-	_by(key: NonNullable<MessageInitShape<typeof DeviceRefSchema>["key"]>): Key | Record<string, unknown> {
+	_by(key: NonNullable<MessageInitShape<typeof DeviceRefSchema>["key"]>): Key | { [k: string]: unknown } {
 		switch(key.case) {
 			case "id": {
 				const k = uuid.u8_str(key.value);
@@ -86,7 +86,7 @@ export class TableService extends TableBase<Desc> implements Partial<DeviceServi
 
 	async add(req: MessageInitShape<typeof DeviceAddRequestSchema>): Promise<Device> {
 		req = create(DeviceAddRequestSchema, req);
-		const w: Record<string, unknown> = {};
+		const w: { [k: string]: unknown } = {};
 		w.id = isFieldSet(req, DeviceAddRequestSchema.field.id) ? req.id : uuid.str_u8(crypto.randomUUID());
 		if(isFieldSet(req, DeviceAddRequestSchema.field.tokenHash)) w.tokenHash = req.tokenHash;
 		if(isFieldSet(req, DeviceAddRequestSchema.field.deviceId)) w.deviceId = req.deviceId;
@@ -101,7 +101,7 @@ export class TableService extends TableBase<Desc> implements Partial<DeviceServi
 		const key = req.ref?.key;
 		if(key === undefined) throw this._err("key undefined", Code.InvalidArgument);
 		return this._update(this._by(key), u => {
-			const w = { ...u } as Record<string, unknown>;
+			const w = { ...u } as { [k: string]: unknown };
 			delete w.$typeName;
 			delete w.$unknown;
 			if(isFieldSet(req, DevicePatchRequestSchema.field.tokenHash)) w.tokenHash = req.tokenHash;

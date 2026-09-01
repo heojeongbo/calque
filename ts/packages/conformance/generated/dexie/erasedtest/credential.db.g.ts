@@ -79,7 +79,7 @@ export class TableService extends TableBase<Desc> implements Partial<CredentialS
 		}
 	}
 
-	_by(key: NonNullable<MessageInitShape<typeof CredentialRefSchema>["key"]>): Key | Record<string, unknown> {
+	_by(key: NonNullable<MessageInitShape<typeof CredentialRefSchema>["key"]>): Key | { [k: string]: unknown } {
 		switch(key.case) {
 			case "id": {
 				const k = uuid.u8_str(key.value);
@@ -101,7 +101,7 @@ export class TableService extends TableBase<Desc> implements Partial<CredentialS
 
 	async add(req: MessageInitShape<typeof CredentialAddRequestSchema>): Promise<Credential> {
 		req = create(CredentialAddRequestSchema, req);
-		const w: Record<string, unknown> = {};
+		const w: { [k: string]: unknown } = {};
 		w.id = isFieldSet(req, CredentialAddRequestSchema.field.id) ? req.id : uuid.str_u8(crypto.randomUUID());
 		if(!isFieldSet(req, CredentialAddRequestSchema.field.holder)) throw this._err("holder required", Code.InvalidArgument);
 		if(req.holder?.key?.case !== "id") throw this._err("holder: only a primary-key ref is supported", Code.Unimplemented);
@@ -124,7 +124,7 @@ export class TableService extends TableBase<Desc> implements Partial<CredentialS
 				if(!isFieldSet(req, CredentialPatchRequestSchema.field.dateUpdated)) throw this._err("dateUpdated undefined", Code.InvalidArgument);
 				if(this._compare(u, req as unknown as EntityOf<Desc>) !== 0) throw this._err("version mismatch", Code.FailedPrecondition);
 			}
-			const w = { ...u } as Record<string, unknown>;
+			const w = { ...u } as { [k: string]: unknown };
 			delete w.$typeName;
 			delete w.$unknown;
 			if(isFieldSet(req, CredentialPatchRequestSchema.field.holder)) {
@@ -144,7 +144,7 @@ export class TableService extends TableBase<Desc> implements Partial<CredentialS
 		const key = req.key;
 		if(key === undefined) throw this._err("key undefined", Code.InvalidArgument);
 		await this._update(this._by(key), u => {
-			const w = { ...u } as Record<string, unknown>;
+			const w = { ...u } as { [k: string]: unknown };
 			delete w.$typeName;
 			delete w.$unknown;
 			w.dateErased = timestampFromDate(new Date());

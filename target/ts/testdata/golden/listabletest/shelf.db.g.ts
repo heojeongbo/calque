@@ -55,7 +55,7 @@ export class TableService extends TableBase<Desc> implements Partial<ShelfServic
 		}
 	}
 
-	_by(key: NonNullable<MessageInitShape<typeof ShelfRefSchema>["key"]>): Key | Record<string, unknown> {
+	_by(key: NonNullable<MessageInitShape<typeof ShelfRefSchema>["key"]>): Key | { [k: string]: unknown } {
 		switch(key.case) {
 			case "id": {
 				const k = uuid.u8_str(key.value);
@@ -72,7 +72,7 @@ export class TableService extends TableBase<Desc> implements Partial<ShelfServic
 
 	async add(req: MessageInitShape<typeof ShelfAddRequestSchema>): Promise<Shelf> {
 		req = create(ShelfAddRequestSchema, req);
-		const w: Record<string, unknown> = {};
+		const w: { [k: string]: unknown } = {};
 		w.id = isFieldSet(req, ShelfAddRequestSchema.field.id) ? req.id : uuid.str_u8(crypto.randomUUID());
 		if(isFieldSet(req, ShelfAddRequestSchema.field.alias)) w.alias = req.alias;
 		const v = create(ShelfSchema, w as MessageInitShape<Desc>);
@@ -85,7 +85,7 @@ export class TableService extends TableBase<Desc> implements Partial<ShelfServic
 		const key = req.ref?.key;
 		if(key === undefined) throw this._err("key undefined", Code.InvalidArgument);
 		return this._update(this._by(key), u => {
-			const w = { ...u } as Record<string, unknown>;
+			const w = { ...u } as { [k: string]: unknown };
 			delete w.$typeName;
 			delete w.$unknown;
 			if(isFieldSet(req, ShelfPatchRequestSchema.field.alias)) w.alias = req.alias;

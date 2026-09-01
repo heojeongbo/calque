@@ -91,11 +91,21 @@ func stampsClock(set query.Set, w writable) bool {
 // emitBy writes the private resolver patch and erase share: a Ref's oneof arm
 // to what the store finds a row by, one arm per candidate key, rendered in the
 // write methods' style rather than get's frozen one.
+// The index-signature spelling here and below is deliberate: `Record<string,
+// unknown>` reads better and is what one would write by hand, but the emitted
+// file imports the entity type by its own name -- and an entity CAN be called
+// `Record`. cove has one. The import shadows the global utility type and the
+// file stops compiling with "Type 'Record' is not generic". An anonymous index
+// signature cannot be shadowed by anything.
+//
+// The same hazard exists for any built-in an entity might be named after --
+// `Partial`, `Promise`, `Omit`. Those are not emitted in a position an entity
+// name can reach today; if one ever is, it needs the same treatment.
 func (t *Target) emitBy(f *tsw.File, b StoreBackend, e *entity, name string) error {
 	def := e.def
 	key := def.Key()
 
-	f.P("\t_by(key: NonNullable<MessageInitShape<typeof ", name, `RefSchema>["`, e.keyProp, `"]>): Key | Record<string, unknown> {`)
+	f.P("\t_by(key: NonNullable<MessageInitShape<typeof ", name, `RefSchema>["`, e.keyProp, `"]>): Key | { [k: string]: unknown } {`)
 	f.P("\t\tswitch(key.case) {")
 
 	// The arms are the candidate keys themselves, not the read plans: a row
@@ -234,7 +244,7 @@ func (t *Target) emitAdd(f *tsw.File, e *entity, name string, set query.Set) err
 
 	f.P("\tasync add(req: MessageInitShape<typeof ", reqSchema, ">): Promise<", name, "> {")
 	f.P("\t\treq = create(", reqSchema, ", req);")
-	f.P("\t\tconst w: Record<string, unknown> = {};")
+	f.P("\t\tconst w: { [k: string]: unknown } = {};")
 
 	for _, a := range plan.Set {
 		switch {
@@ -325,7 +335,7 @@ func (t *Target) emitPatch(f *tsw.File, e *entity, name string, set query.Set) e
 		f.P("\t\t\t\tif(this._compare(u, req as unknown as EntityOf<Desc>) !== 0) throw this._err(\"version mismatch\", Code.FailedPrecondition);")
 		f.P("\t\t\t}")
 	}
-	f.P("\t\t\tconst w = { ...u } as Record<string, unknown>;")
+	f.P("\t\t\tconst w = { ...u } as { [k: string]: unknown };")
 	f.P("\t\t\tdelete w.$typeName;")
 	f.P("\t\t\tdelete w.$unknown;")
 
@@ -396,7 +406,7 @@ func (t *Target) emitErase(f *tsw.File, e *entity, name string, set query.Set) e
 
 	if plan.Op == query.OpErase {
 		f.P("\t\tawait this._update(this._by(key), u => {")
-		f.P("\t\t\tconst w = { ...u } as Record<string, unknown>;")
+		f.P("\t\t\tconst w = { ...u } as { [k: string]: unknown };")
 		f.P("\t\t\tdelete w.$typeName;")
 		f.P("\t\t\tdelete w.$unknown;")
 		for _, a := range plan.Set {
