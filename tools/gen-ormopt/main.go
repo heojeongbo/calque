@@ -37,8 +37,24 @@ func main() {
 }
 
 func run() error {
-	ctx := context.Background()
+	files, err := Generate(context.Background())
+	if err != nil {
+		return err
+	}
+	if err := calquetest.WriteAll(".", files); err != nil {
+		return err
+	}
+	for _, f := range files {
+		fmt.Println(f.Name)
+	}
+	return nil
+}
 
+// Generate produces the whole package in memory, each file named by its path
+// from the repository root.
+//
+// It is exported so the drift test can compare without writing anything.
+func Generate(ctx context.Context) ([]calquetest.Generated, error) {
 	// The opaque API is what upstream's ormpb uses, and the reason to match it
 	// is Has*: telling `unique: false` from an absent `unique` is the whole of
 	// the presence rules, and the open API spells that as a pointer field the
@@ -47,22 +63,15 @@ func run() error {
 
 	req, err := calquetest.CompileRequest(ctx, []string{"proto"}, param, sources...)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	files, err := calquetest.Run(ctx, []string{"go", "tool", "protoc-gen-go"}, req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if len(files) == 0 {
-		return fmt.Errorf("protoc-gen-go produced nothing")
+		return nil, fmt.Errorf("protoc-gen-go produced nothing")
 	}
-
-	if err := calquetest.WriteAll(".", files); err != nil {
-		return err
-	}
-	for _, f := range files {
-		fmt.Println(f.Name)
-	}
-	return nil
+	return files, nil
 }

@@ -1,11 +1,17 @@
 # Development
 
 ```sh
+cd ts && pnpm install && cd ..
+
 go test ./...
 test -z "$(gofmt -l .)" && go vet ./...
 
-cd ts && pnpm -r build && pnpm -r typecheck && pnpm -r test
+cd ts && pnpm -r build && pnpm -r typecheck && pnpm -r test && pnpm check
 ```
+
+Install first, and not only for the `pnpm` line: one Go test reaches across the
+language boundary, and on a checkout without the workspace it says so and skips.
+See [the conformance suite](#the-conformance-suite).
 
 Build before typecheck: the packages resolve each other through `exports` that
 point at gitignored `dist/`, so on a cold checkout nothing typechecks until
@@ -17,8 +23,14 @@ the case `go test` alone cannot — output that moved *and* a golden somebody
 regenerated:
 
 ```sh
-UPDATE_GOLDEN=1 go test ./target/... && git diff --exit-code
+UPDATE_GOLDEN=1 go test ./target/... ./conformance/...
+git add -A && git diff --cached --exit-code
 ```
+
+Both writers: `conformance/` keeps a committed manifest per pair and rewrites it
+under the same variable, so a run scoped to the targets leaves the second tree
+unregenerated. And `git add` before the diff because `--exit-code` cannot see a
+file that was newly emitted — it is untracked, so there is nothing to diff.
 
 The second proves nothing under test reads the machine it runs on. calque takes
 settings from `CALQUE_*`, and a test that inherited them would pass or fail
@@ -31,7 +43,11 @@ env CALQUE_TS_HEADER=x CALQUE_DEXIE_COMPAT=none go test ./...
 That is the whole suite. There is no protoc in the test path and no buf:
 `calquetest` compiles `.proto` source in process with
 [`bufbuild/protocompile`](https://github.com/bufbuild/protocompile), so a
-checkout with a Go toolchain can run everything.
+checkout with a Go toolchain runs everything but one. The exception is
+`tools/gen-conformance`'s drift guard, which shells out to protoc-gen-es and is
+why the install is at the top of this page: without it that one test names the
+missing plugin and skips, and in CI — where a skip would be a lie — it fails
+instead.
 
 One thing in there looks unnecessary and is not. `calquetest.Request` marshals
 the request and unmarshals it again before handing it over. In process, an extension
@@ -112,7 +128,18 @@ tell.
 `internal/entname` holds a copy of ent's acronym list — the thing that makes
 `device_id` into `DeviceID` rather than `DeviceId`. A test parses ent's own
 `func.go` out of the module cache and fails if the two have diverged, so the copy
-cannot quietly go stale under a dependency bump.
+cannot quietly go stale under a dependency bump. It reads the *newest* ent the
+cache holds, and a second test pins that ordering: these paths sort as strings,
+and as strings `v0.14.9` comes after `v0.14.10`, so the obvious spelling reads
+the release before the change it exists to notice.
+
+`ormopt/` is committed generated code, and two tests hold it down from different
+sides. `ormopt/drift_test.go` compares it to the `.proto` by shape — field
+numbers, names, kinds — which catches an annotation edited without rerunning the
+tool. `tools/gen-ormopt` compares it byte for byte to what the tool emits today,
+which catches the other direction: protoc-gen-go is pinned by go.mod's `tool`
+directive, so bumping `google.golang.org/protobuf` writes different bytes for
+identical shapes, and the shape test would go on passing over a stale package.
 
 ### The conformance suite
 
@@ -131,7 +158,11 @@ which runs calque and protoc-gen-es over the corpus. A drift test in
 `tools/gen-conformance` holds the committed tree to what the tool produces, so
 the suite cannot go on passing against an emitter nobody ships. That test is
 the one place a Go test needs the ts workspace installed, because half the
-tree it checks is protoc-gen-es's.
+tree it checks is protoc-gen-es's. Without `cd ts && pnpm install` it names the
+missing plugin and skips; under `CI` it fails instead, because there a missing
+plugin means the install broke rather than that there is nothing to check. The
+tool itself never skips — `go run ./tools/gen-conformance` on a checkout without
+the workspace exits non-zero rather than emptying the tree.
 
 ### Reference tests
 

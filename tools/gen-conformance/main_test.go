@@ -20,6 +20,19 @@ func TestGeneratedIsCurrent(t *testing.T) {
 	// The tool writes relative to the repository root, and so does this.
 	require.NoError(t, os.Chdir("../.."))
 
+	if _, err := os.Stat(esPlugin); err != nil {
+		// A skip is honest on a developer's cold machine and a lie in CI: this
+		// is the one Go test that reaches across the language boundary, and a
+		// checkout where nobody has run `cd ts && pnpm install` has no
+		// protoc-gen-es to reach. CI installs the workspace before the suite,
+		// so a missing plugin there means the install broke, not that there is
+		// nothing to check.
+		if os.Getenv("CI") != "" {
+			t.Fatalf("%s is missing; CI installs the ts workspace before the suite, so the drift guard would silently not run", esPlugin)
+		}
+		t.Skipf("%s is missing; run `cd ts && pnpm install`", esPlugin)
+	}
+
 	want, err := Generate(t.Context())
 	require.NoError(t, err)
 

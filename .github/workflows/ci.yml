@@ -65,8 +65,14 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: UPDATE_GOLDEN=1 go test ./target/...
-      - run: git diff --exit-code
+      # Both writers, not just the targets': conformance/ keeps a committed
+      # manifest per pair and rewrites it under the same variable, so a run
+      # scoped to ./target/... leaves the second tree unregenerated -- which is
+      # this job's own case, going unchecked in this job.
+      - run: UPDATE_GOLDEN=1 go test ./target/... ./conformance/...
+      # --exit-code is blind to a file that was newly emitted: it is untracked,
+      # so there is nothing to diff. Staging first makes an addition a diff.
+      - run: git add -A && git diff --cached --exit-code
 
   # Nothing under test may read the machine it runs on: calque takes settings
   # from CALQUE_*, and a test that inherited them would pass or fail depending
@@ -80,6 +86,21 @@ jobs:
           go-version-file: go.mod
       - name: seed ent into the module cache
         run: cd "$(mktemp -d)" && go mod init seed && go get entgo.io/ent@latest
+      # The claim is about `go test ./...`, so this job has to be able to run
+      # all of it. gen-conformance's drift test shells out to protoc-gen-es and
+      # without the workspace it fails here for a reason that has nothing to do
+      # with the environment; running less of the suite instead would leave the
+      # job asserting something smaller than its name.
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: ts/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: ts/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: ts
       - run: env CALQUE_TS_HEADER=x CALQUE_DEXIE_COMPAT=none go test ./...
 
   ts:

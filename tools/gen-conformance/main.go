@@ -39,6 +39,11 @@ const Root = "ts/packages/conformance/generated"
 // on how they name each other.
 const esParam = "target=ts,import_extension=none"
 
+// esPlugin is where `cd ts && pnpm install` leaves protoc-gen-es. Relative to
+// the repository root like Root, because that is where the tool and its drift
+// test both run.
+const esPlugin = "ts/packages/conformance/node_modules/.bin/protoc-gen-es"
+
 // Pair is one store the suite runs the same checks against.
 type Pair struct {
 	// Dir is the subdirectory of Root this pair's output goes in.
@@ -145,8 +150,7 @@ func Generate(ctx context.Context) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	es, err := calquetest.Run(ctx,
-		[]string{"ts/packages/conformance/node_modules/.bin/protoc-gen-es"}, esReq)
+	es, err := calquetest.Run(ctx, []string{esPlugin}, esReq)
 	if err != nil {
 		return nil, fmt.Errorf("protoc-gen-es: %w", err)
 	}

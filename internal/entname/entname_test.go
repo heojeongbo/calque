@@ -126,7 +126,37 @@ func TestAcronymsMatchEnt(t *testing.T) {
 			"until then every field whose name contains the new initialism is spelled wrong")
 }
 
-// entFuncsPath locates ent's entc/gen/func.go for the version go.mod pins.
+// TestNewestEntWins pins the ordering entFuncsPath picks by.
+//
+// The bug this forecloses is one character wide and invisible for years:
+// reading the last glob match is reading the newest version right up until ent
+// ships a v0.14.10, at which point the string sort puts v0.14.9 after it and the
+// guard starts reading the release *before* the change it exists to notice. No
+// cache holding only single-digit patches can tell you that, which is why the
+// case is written down here rather than left to whatever is on disk.
+func TestNewestEntWins(t *testing.T) {
+	const cache = "/go/pkg/mod/entgo.io/"
+	version := func(v string) []int { return entVersion(cache + "ent@" + v + "/entc/gen/func.go") }
+
+	// The one the string sort gets backwards.
+	require.True(t, olderVersion(version("v0.14.9"), version("v0.14.10")))
+
+	// A prerelease is not the release it precedes.
+	require.True(t, olderVersion(version("v0.15.0-rc1"), version("v0.15.0")))
+
+	// And the ordinary comparisons, which the string sort happened to get right
+	// and which have to keep working.
+	require.True(t, olderVersion(version("v0.14.5"), version("v0.14.6")))
+	require.False(t, olderVersion(version("v1.0.0"), version("v0.99.99")))
+	require.False(t, olderVersion(version("v0.14.6"), version("v0.14.6")))
+}
+
+// entFuncsPath locates entc/gen/func.go in the newest ent the module cache
+// holds.
+//
+// Which versions are down there is nobody's decision: calque depends on no ent,
+// so nothing pins one. CI seeds whatever `@latest` resolves to and a developer
+// accumulates whatever their other work pulled in.
 func entFuncsPath(t *testing.T) string {
 	t.Helper()
 
@@ -140,7 +170,51 @@ func entFuncsPath(t *testing.T) string {
 	if err != nil || len(matches) == 0 {
 		return ""
 	}
-	// Any pinned copy will do: the list is what is being compared, and a
-	// mismatch between two cached ent versions is itself worth knowing.
-	return matches[len(matches)-1]
+	// Newest, not last. These paths sort as strings, and as strings v0.14.9
+	// comes after v0.14.10 -- so a cache holding both would be read for the
+	// release *before* the one that changed the list, and the guard would pass
+	// on a copy it had just gone stale against. Passing quietly on a stale copy
+	// is the one failure this test exists to make impossible.
+	newest := matches[0]
+	for _, m := range matches[1:] {
+		if olderVersion(entVersion(newest), entVersion(m)) {
+			newest = m
+		}
+	}
+	return newest
+}
+
+// entVersion pulls the numeric segments out of a cache path's `ent@vX.Y.Z`.
+//
+// The parse stops where the version stops being numeric, so a pseudo-version or
+// an `-rc` yields the segments before it and sorts below the release it
+// precedes. That is the order a guard asking "where is ent now" wants.
+func entVersion(path string) []int {
+	var ver string
+	for _, seg := range strings.Split(filepath.ToSlash(path), "/") {
+		if rest, ok := strings.CutPrefix(seg, "ent@"); ok {
+			ver = strings.TrimPrefix(rest, "v")
+			break
+		}
+	}
+
+	var out []int
+	for _, seg := range strings.Split(ver, ".") {
+		n, err := strconv.Atoi(seg)
+		if err != nil {
+			break
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
+// olderVersion reports whether a precedes b, comparing segment by segment.
+func olderVersion(a, b []int) bool {
+	for i := range min(len(a), len(b)) {
+		if a[i] != b[i] {
+			return a[i] < b[i]
+		}
+	}
+	return len(a) < len(b)
 }

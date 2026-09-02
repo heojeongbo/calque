@@ -43,3 +43,48 @@ func TestSourcesAreTheDirectory(t *testing.T) {
 		"the vendored vocabulary and the list gen-ormopt generates from have diverged;\n"+
 			"a .proto that is not in the list produces no Go, silently")
 }
+
+// TestGeneratedIsCurrent pins the committed ormopt package to the bytes this
+// tool produces.
+//
+// ormopt/drift_test.go compares shapes -- field numbers, names, kinds -- which
+// is what catches a .proto edited without rerunning the tool. It cannot see the
+// other direction. protoc-gen-go is pinned by go.mod's tool directive, so a
+// bump to google.golang.org/protobuf emits different bytes for the same shapes:
+// the vendored package goes stale, every shape still matches, and nothing
+// fails. Until this test, nothing in the suite ran the tool at all.
+//
+// Run `go run ./tools/gen-ormopt` and commit the result.
+func TestGeneratedIsCurrent(t *testing.T) {
+	// The tool compiles from the repository root, and so does this. Put back
+	// afterwards: the test above reads a path relative to this directory, and
+	// which of the two runs first is not a thing to depend on.
+	wd, err := os.Getwd()
+	require.NoError(t, err)
+	require.NoError(t, os.Chdir("../.."))
+	t.Cleanup(func() { _ = os.Chdir(wd) })
+
+	want, err := Generate(t.Context())
+	require.NoError(t, err)
+
+	generated := map[string]bool{}
+	for _, f := range want {
+		generated[f.Name] = true
+
+		have, readErr := os.ReadFile(filepath.FromSlash(f.Name))
+		require.NoError(t, readErr,
+			"%s is not committed; run `go run ./tools/gen-ormopt`", f.Name)
+		require.Equal(t, string(f.Body), string(have),
+			"%s is stale; run `go run ./tools/gen-ormopt`", f.Name)
+	}
+
+	// And the other way round: a .pb.go nobody generates any more is as much a
+	// change as a byte that moved, and the loop above cannot see it.
+	committed, err := filepath.Glob(filepath.Join("ormopt", "*.pb.go"))
+	require.NoError(t, err)
+	for _, path := range committed {
+		name := filepath.ToSlash(path)
+		require.True(t, generated[name],
+			"%s is committed and no longer generated; run `go run ./tools/gen-ormopt`", name)
+	}
+}
