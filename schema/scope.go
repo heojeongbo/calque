@@ -94,7 +94,7 @@ func requireScope(entities []*Entity, diags *Diagnostics) {
 		if e.spec.Scope.Declared {
 			continue
 		}
-		diags.At(e.FullName()).Hintf("{scope}",
+		diags.At(e.FullName()).For(e.Source()).Hintf("{scope}",
 			"this schema narrows its reads, and this entity does not say how it is reached",
 			"say `scope: {via: [...]}` to name the edges that reach the basis, `scope: {basis: true}` if this is the basis, `scope: {none: true}` if it answers to nobody, or `scope: {elsewhere: true}` if the application narrows it by something this vocabulary cannot say")
 	}
@@ -120,7 +120,9 @@ func requireScope(entities []*Entity, diags *Diagnostics) {
 // this vocabulary does not have yet, and guessing at equality is worse than
 // saying so.
 func resolveScope(e *Entity, diags *Diagnostics) {
-	at := diags.At(e.FullName())
+	// The message: scope is declared in (orm.message), so every problem with it
+	// was written there even when it names a prop somewhere else.
+	at := diags.At(e.FullName()).For(e.Source())
 	sc := e.spec.Scope
 
 	if !sc.Declared {

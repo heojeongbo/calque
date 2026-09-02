@@ -4,12 +4,12 @@ Three numbers, and they are not the same number.
 
 | | example | what it versions | who moves it |
 |---|---|---|---|
-| **the plugin** | `v0.6.0` — a git tag, and the Go module version | the thing that **generates** code | a calque release |
+| **the plugin** | `v0.7.2` — a git tag, and the Go module version | the thing that **generates** code | a calque release |
 | **the runtime** | `@heojeongbo/calque-dexie@0.2.0` | what generated TypeScript **calls at run time** | a change to the runtime |
 | | `@heojeongbo/calque-runtime@0.1.0` | the store-neutral half the above re-exports | " |
 | **the config** | `version: 1` in `calque.yaml` | the **shape of the config file** | a breaking format change |
 
-They are deliberately not kept in step. `v0.6.0` does not imply
+They are deliberately not kept in step. `v0.7.2` does not imply
 `calque-dexie@0.6.0` and never will: the runtime moves when the runtime changes,
 and most calque releases do not touch it. The plugin being on its sixth release
 while the runtime is on its second is the evidence, not an oversight.

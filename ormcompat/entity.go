@@ -29,7 +29,7 @@ func isEntity(md protoreflect.MessageDescriptor) bool {
 // in the schema rather than the first.
 func parseEntity(md protoreflect.MessageDescriptor, generate bool, diags *schema.Diagnostics) *schema.Entity {
 	opts, _ := proto.GetExtension(md.Options(), ormopt.E_Message).(*ormopt.MessageOptions)
-	at := diags.At(string(md.FullName()))
+	at := diags.At(string(md.FullName())).For(md)
 
 	props := make([]*parsed, 0, md.Fields().Len())
 	for i := range md.Fields().Len() {
@@ -90,20 +90,26 @@ func resolveKey(props []*parsed, at *schema.Diagnostics) *parsed {
 		}
 		name := string(p.field.Names.Proto)
 
+		// The prop, not the message: these rules are checked here because only
+		// the entity can see all the keys at once, but every one of them is
+		// about an annotation written on one field, and that is the line to
+		// open.
+		here := at.For(p.source())
+
 		if key != nil {
-			at.Addf("", "there can be only one key, but %s(%d) and %s(%d) are both marked",
+			here.Addf("", "there can be only one key, but %s(%d) and %s(%d) are both marked",
 				key.field.Names.Proto, key.field.Number, p.field.Names.Proto, p.field.Number)
 			continue
 		}
 		switch {
 		case p.fo.HasUnique() && !p.fo.GetUnique():
-			at.Add(name, "the key must be unique")
+			here.Add(name, "the key must be unique")
 			continue
 		case p.fo.HasNullable() && p.fo.GetNullable():
-			at.Add(name, "the key cannot be nullable")
+			here.Add(name, "the key cannot be nullable")
 			continue
 		case p.fo.HasImmutable() && !p.fo.GetImmutable():
-			at.Add(name, "the key must be immutable")
+			here.Add(name, "the key must be immutable")
 			continue
 		}
 

@@ -134,13 +134,13 @@ func attach(e *Entity, diags *Diagnostics) {
 		switch {
 		case f.IsVersion():
 			if e.version != nil {
-				at.Addf(string(f.Name()), "there can be only one version field; %s is already one", e.version.Name())
+				at.For(f.Source()).Addf(string(f.Name()), "there can be only one version field; %s is already one", e.version.Name())
 				continue
 			}
 			e.version = f
 		case f.IsErased():
 			if e.erased != nil {
-				at.Addf(string(f.Name()), "there can be only one erased field; %s is already one", e.erased.Name())
+				at.For(f.Source()).Addf(string(f.Name()), "there can be only one erased field; %s is already one", e.erased.Name())
 				continue
 			}
 			e.erased = f
@@ -153,7 +153,10 @@ func attach(e *Entity, diags *Diagnostics) {
 func (e *Entity) SetKey(f *Field) { e.key = f }
 
 func resolveIndexes(e *Entity, diags *Diagnostics) {
-	at := diags.At(e.FullName())
+	// The message, not the prop a ref names: an index is declared in
+	// (orm.message), and a ref that names the wrong number is wrong where it
+	// was written rather than where the prop it misses lives.
+	at := diags.At(e.FullName()).For(e.Source())
 
 	for _, idx := range e.spec.Indexes {
 		where := fmt.Sprintf("{indexes}(%s)", idx.Name())
@@ -189,7 +192,7 @@ func resolveEdges(s *Schema, e *Entity, diags *Diagnostics) {
 	for _, ed := range e.spec.Edges {
 		target, ok := s.Get(ed.spec.TargetName)
 		if !ok {
-			at.Hintf(string(ed.Name()),
+			at.For(ed.Source()).Hintf(string(ed.Name()),
 				fmt.Sprintf("%s is not an entity", ed.spec.TargetName),
 				"an edge points at a message that carries option (orm.message); add it there, or make this a field")
 			continue
@@ -211,21 +214,25 @@ func resolveBackReferences(e *Entity, diags *Diagnostics) {
 			continue
 		}
 
+		// The edge carrying the `from:`, not the edge it names: this side is
+		// the one making the claim.
+		here := at.For(ed.Source())
+
 		where := string(ed.Name())
 		p, ok := ed.target.Prop(ProtoName(ed.spec.FromName))
 		if !ok {
-			at.Addf(where, "back reference names %s, which %s does not have",
+			here.Addf(where, "back reference names %s, which %s does not have",
 				ed.spec.FromName, ed.target.FullName())
 			continue
 		}
 		if p.Number() != ed.spec.FromNumber {
-			at.Addf(where, "back reference names %s as field %d, but it is field %d",
+			here.Addf(where, "back reference names %s as field %d, but it is field %d",
 				ed.spec.FromName, ed.spec.FromNumber, p.Number())
 			continue
 		}
 		other, ok := p.(*Edge)
 		if !ok {
-			at.Addf(where, "back reference names %s, which is a field rather than an edge",
+			here.Addf(where, "back reference names %s, which is a field rather than an edge",
 				ed.spec.FromName)
 			continue
 		}
@@ -234,7 +241,7 @@ func resolveBackReferences(e *Entity, diags *Diagnostics) {
 		// cannot be a list: the two statements contradict each other and only
 		// one of them can be what was meant.
 		if other.IsUnique() && ed.spec.List {
-			at.Addf(where, "back reference %s is unique, so this edge cannot be repeated",
+			here.Addf(where, "back reference %s is unique, so this edge cannot be repeated",
 				ed.spec.FromName)
 			continue
 		}

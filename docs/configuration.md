@@ -69,6 +69,7 @@ entries claim the same output path, the error names both.
 |---|---|
 | `ts` | `dexie`, `memory` |
 | `go` | `entsql` |
+| `swift` | `grdb` |
 | `service` | none — it is storeless |
 
 A pairing a target does not accept is refused before anything is configured,
@@ -190,7 +191,7 @@ Both kinds are loud, and they are caught by different things:
 
 ```
 calque.yaml: nothing understands "dexei"
-	this build knows: dexie, entsql, go, targets, ts, version
+	this build knows: dexie, entsql, go, grdb, memory, service, swift, targets, ts, version
 ```
 
 ## Plugin options

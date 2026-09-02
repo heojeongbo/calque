@@ -41,11 +41,19 @@ Three things follow from one commitment: a mistake should be a message, and a
 message should come as early as it can.
 
 **Errors are collected, not raised.** A file with four problems reports four
-problems. `schema.Diagnostics` accumulates `path: message` with an optional
-hint, and validation runs in two passes — everything about annotations, and only
-if that passes, everything about structure — so an error about a broken
-reference is never noise from an annotation that was going to be rejected
-anyway.
+problems. `schema.Diagnostics` accumulates `file:line:column: path: message`
+with an optional hint, and validation runs in two passes — everything about
+annotations, and only if that passes, everything about structure — so an error
+about a broken reference is never noise from an annotation that was going to be
+rejected anyway.
+
+`Diagnostics.At` prefixes the path and `Diagnostics.For` stamps the position, so
+a walk into a prop carries neither by hand and can forget neither. The position
+comes from the descriptor the spec already holds — `Field.Source` exists for
+diagnostics and for a target needing a descriptor fact the IR does not carry —
+resolved through the request's `SourceCodeInfo`. Both ends of that were in place
+long before anything joined them, and until they were joined a user was told
+which prop was wrong and never which line to open.
 
 **Nothing panics.** A test walks the AST of every package outside the generated
 and developer-tools directories and fails on a call to `panic`. The predecessor

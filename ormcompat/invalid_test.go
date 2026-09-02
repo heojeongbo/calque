@@ -3,6 +3,7 @@ package ormcompat_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -72,6 +73,37 @@ func TestInvalidSchemasAreRefused(t *testing.T) {
 	}
 }
 
+// TestEveryRefusalNamesALine holds the diagnostics to naming a place in a file.
+//
+// A message that says which prop is wrong and not which line to open sends the
+// reader searching, and the search is worst in the schema that needs it most:
+// the one with thirteen entities across thirteen files. The spans are in the
+// request -- calquetest compiles with SourceInfoStandard for this reason, and
+// every spec carries its descriptor for this reason -- so a diagnostic without
+// a position is a diagnostic that did not ask.
+//
+// Every fixture, with no exemption list. When one of these cannot name a line
+// the honest thing is to find out why rather than to write it down here.
+func TestEveryRefusalNamesALine(t *testing.T) {
+	// file:line:col, the spelling protoc and buf use.
+	position := regexp.MustCompile(`(?m)^[^\s:]+\.proto:\d+:\d+: `)
+
+	for name := range invalidFixtures {
+		t.Run(name, func(t *testing.T) {
+			_, err := parse(t, name+".proto")
+			require.Error(t, err)
+
+			for _, line := range strings.Split(err.Error(), "\n") {
+				if strings.HasPrefix(line, "\t") {
+					continue // a hint, which hangs off the line above it
+				}
+				require.Regexp(t, position, line,
+					"this refusal names no place in any file, so a reader is told what is wrong and not where")
+			}
+		})
+	}
+}
+
 // TestEveryInvalidFixtureIsClaimed keeps the corpus and the table in step.
 //
 // Without it, adding a fixture and forgetting the table entry leaves a proto in
@@ -91,4 +123,92 @@ func TestEveryInvalidFixtureIsClaimed(t *testing.T) {
 	}
 	require.Len(t, invalidFixtures, len(entries),
 		"the table names a fixture that is not in the corpus")
+}
+
+// docsTable is the validation table in docs/annotations.md: the row's message,
+// which is the column this file's `want` strings are fragments of.
+const docsTable = "../docs/annotations.md"
+
+// docsHeading is the row that starts it. The page has other two-column tables,
+// so the table is found by what it says it is.
+const docsHeading = "| what you wrote | what it says |"
+
+// docsExempt marks a row that documents a rule with no fixture behind it.
+//
+// There is exactly one, and it is marked in the page as well as here: an
+// unknown option field cannot be written in .proto source, because carrying one
+// means naming an extension the compiler would reject. The rule is real and
+// tested -- vocab_internal_test.go builds the bytes by hand -- so the row
+// belongs in the page, and the page marks it so a reader is not sent looking
+// for a fixture that cannot exist.
+const docsExempt = "†"
+
+// TestDocsTableMatchesFixtures is the third leg.
+//
+// TestEveryInvalidFixtureIsClaimed holds the corpus and the table above in
+// step, and until this test the page was outside that: it claimed in prose that
+// "a test asserts that the corpus and the table are the same set", and no test
+// read the page at all. It had drifted by three rows -- every list filter
+// error, the newest rule in the file -- which is exactly what an unwatched
+// claim does.
+//
+// The page is where a user meets these messages, so a message that reaches a
+// user and not the page is the same failure as a rule with no fixture.
+func TestDocsTableMatchesFixtures(t *testing.T) {
+	page, err := os.ReadFile(docsTable)
+	require.NoError(t, err)
+
+	// The page has several two-column tables, so the table is found by its
+	// heading rather than by shape, and read until the rows stop.
+	lines := strings.Split(string(page), "\n")
+	start := -1
+	for i, line := range lines {
+		if strings.TrimSpace(line) == docsHeading {
+			start = i + 2 // the heading, then the |---|---| rule
+			break
+		}
+	}
+	require.NotEqual(t, -1, start,
+		"%s no longer has a %q table; this test reads it by that heading", docsTable, docsHeading)
+
+	// A row is `| what you wrote | `what it says` |`. The second column is the
+	// one to match: the first is prose about the annotation.
+	type row struct{ wrote, says string }
+	var rows []row
+	for _, line := range lines[start:] {
+		if !strings.HasPrefix(strings.TrimSpace(line), "|") {
+			break
+		}
+		cells := strings.Split(strings.Trim(strings.TrimSpace(line), "|"), "|")
+		require.Len(t, cells, 2, "row is not two columns: %s", line)
+		rows = append(rows, row{
+			strings.TrimSpace(cells[0]),
+			strings.Trim(strings.TrimSpace(cells[1]), "`"),
+		})
+	}
+	require.NotEmpty(t, rows, "%s has no validation table; has it moved?", docsTable)
+
+	claimed := map[string]bool{}
+	for name, want := range invalidFixtures {
+		found := false
+		for _, r := range rows {
+			if strings.Contains(r.says, want) {
+				claimed[r.says] = true
+				found = true
+				break
+			}
+		}
+		require.True(t, found,
+			"%s refuses a schema with %q and %s does not say so;\n"+
+				"a message a user reads and the page does not carry have drifted",
+			name, want, docsTable)
+	}
+
+	for _, r := range rows {
+		if claimed[r.says] || strings.Contains(r.wrote, docsExempt) {
+			continue
+		}
+		t.Errorf("%s documents %q and no fixture produces it;\n"+
+			"add the fixture, or mark the row %s and say why", docsTable, r.says, docsExempt)
+	}
 }

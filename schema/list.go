@@ -23,7 +23,9 @@ func (e *Entity) ListFilters() []*Edge { return e.listFilters }
 // membership, an interval — that deserve their own words rather than one
 // guessed meaning. A field ref is refused saying so.
 func resolveList(e *Entity, diags *Diagnostics) {
-	at := diags.At(e.FullName())
+	// The message, for the same reason indexes point there: filters are
+	// declared in (orm.message).
+	at := diags.At(e.FullName()).For(e.Source())
 
 	if len(e.spec.List.Filters) > 0 && !e.spec.Rpc.Has(OpList) {
 		at.Hintf("{rpc}(list)",

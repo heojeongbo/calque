@@ -24,6 +24,16 @@ type parsed struct {
 	fo    *ormopt.FieldOptions
 }
 
+// source is the descriptor this prop came from, whichever half of the struct
+// holds it. It is for diagnostics: a rule the entity checks still knows which
+// line the annotation it is complaining about was written on.
+func (p *parsed) source() protoreflect.FieldDescriptor {
+	if p.isEdge {
+		return p.edge.Source
+	}
+	return p.field.Source
+}
+
 // parseProp turns one proto field into a prop, or into nothing when it opted
 // out.
 //
@@ -35,7 +45,7 @@ type parsed struct {
 // own values instead of writing back into the descriptor's options, so there is
 // no shared state a half-finished parse could leave behind.
 func parseProp(fd protoreflect.FieldDescriptor, diags *schema.Diagnostics) *parsed {
-	at := diags.At(string(fd.Name()))
+	at := diags.At(string(fd.Name())).For(fd)
 
 	hasField := proto.HasExtension(fd.Options(), ormopt.E_Field)
 	hasEdge := proto.HasExtension(fd.Options(), ormopt.E_Edge)

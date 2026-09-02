@@ -70,9 +70,12 @@ build do" includes the parts nobody said anything about.
 $ calque targets
 target   go        entsql
 target   service   storeless -- takes no backend
-target   ts        dexie
+target   swift     grdb
+target   ts        dexie, memory
 backend  dexie
 backend  entsql
+backend  grdb
+backend  memory
 ```
 
 The registry is fixed when the binary is built and has no other observable

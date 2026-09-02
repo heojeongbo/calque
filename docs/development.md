@@ -68,11 +68,13 @@ would generate — calque does not emit it, but the TypeScript target reads it.
 `erased.proto` and `naming.proto` cover soft delete and the case where a proto
 name and a JSON name differ.
 
-`testdata/proto/invalid/` is thirty files, each named after the mistake it makes.
+`testdata/proto/invalid/` is thirty-three files, each named after the mistake it makes.
 A test asserts that the corpus and the table of expected messages are the same
 set, so neither can drift: adding a fixture without an expectation fails, and so
 does the reverse. The table is reproduced in
-[docs/annotations.md](annotations.md).
+[docs/annotations.md](annotations.md), and a third test holds that page to the
+other two — it claimed to be pinned for months while nothing read it, and had
+drifted by three rows.
 
 ### Golden output
 

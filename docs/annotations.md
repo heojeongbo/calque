@@ -325,15 +325,28 @@ either `TYPE_JSON` or an `(orm.edge)`, and the error says so.
 
 ## Errors
 
-Every error names a path and says what is wrong with the schema, not with
-calque. They are collected rather than reported one at a time, so a file with
-four problems tells you about four problems.
+Every error names a place and a path, and says what is wrong with the schema,
+not with calque. They are collected rather than reported one at a time, so a
+file with four problems tells you about four problems.
 
 ```
-apptest.User.alias: no prop named nope
-apptest.User.{indexes}(slug).refs[1]: alias is field 4, not 7
+apptest.proto:47:3: apptest.User.alias: no prop named nope
+apptest.proto:38:1: apptest.User.{indexes}(slug).refs[1]: alias is field 4, not 7
 	a ref names a prop by name and number, so that renaming or renumbering one is loud rather than silent
 ```
+
+The `file:line:column` is what protoc and buf print, so an editor already knows
+how to jump to it. The path after it names the thing rather than the text —
+which is a different question, and the one you need to read the message.
+
+The two point at different granularities on purpose. A rule broken by an
+annotation on one field names that field's line; a rule broken by something
+written in `option (orm.message)` names the message, because that is where it
+was written even when it mentions a prop declared elsewhere.
+
+A position is absent only when the request carried no spans for that file, which
+happens for a file that is imported and not generated. Then the line is dropped
+and the path is all there is.
 
 Validation happens in two passes: everything about annotations first, and only
 if that passes, everything about structure. So an error about a broken reference
@@ -367,15 +380,25 @@ is never noise from an annotation that was going to be rejected anyway.
 | `erased: {}` on a string | `only the time type can say that a row was erased, but this is string` |
 | `nullable: false erased: {}` | `the erased field is nullable, since being null is how it says the row is still there` |
 | two `erased: {}` | `there can be only one erased field; a is already one` |
+| `filters:` naming a field | `alias is a field, and a filter narrows by an edge` |
+| `filters:` with the wrong number | `owner is field 2, not 7` |
+| `filters:` naming one prop twice | `owner is already filters[0]; a duplicate arm would make the generated oneof invalid` |
 | `from:` naming nothing | `back reference names nope, which invalid.T does not have` |
 | `from:` with the wrong number | `back reference names wrong as field 10, but it is field N` |
 | `from:` naming a field | `back reference names alias, which is a field rather than an edge` |
 | repeated edge whose `from:` is unique | `back reference parent is unique, so this edge cannot be repeated` |
-| an option field this calque does not know | `(orm.field) carries a field this calque does not know` |
+| an option field this calque does not know † | `(orm.field) carries a field this calque does not know` |
 
-Each row above is a fixture under `testdata/proto/invalid/`, named after the
-mistake, and a test asserts that the corpus and the table are the same set — so
-this list cannot drift from what the code actually refuses.
+Every row above is a fixture under `testdata/proto/invalid/`, named after the
+mistake, and a test asserts that the corpus, the table the Go tests pin the
+messages with, and this list are one set — so this list cannot drift from what
+the code actually refuses.
+
+† is the exception, and the only one. An unknown option field cannot be written
+in `.proto` source: to carry one, the bytes have to name an extension the
+compiler would reject. It is tested against a synthesized message instead, so it
+has a rule and a message but no fixture to be named after, and the test that
+holds the other rows in step is told about this one by hand.
 
 ## A complete example
 

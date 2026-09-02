@@ -9,7 +9,7 @@ In a repository with a go.mod, pin it as a [tool](https://go.dev/doc/modules/man
 — one recorded version, upgraded like any other dependency:
 
 ```sh
-go get -tool github.com/heojeongbo/calque@v0.7.0
+go get -tool github.com/heojeongbo/calque@v0.7.2
 ```
 
 ```yaml
@@ -22,7 +22,7 @@ plugins:
 ```
 
 In a repository with no go.mod, run it pinned —
-`local: [go, run, github.com/heojeongbo/calque@v0.7.0]` — never `@latest`: a
+`local: [go, run, github.com/heojeongbo/calque@v0.7.2]` — never `@latest`: a
 generator whose version nothing records produces trees two machines cannot
 agree on, which is the argument [versioning](docs/versioning.md) makes at
 length. Either way the machine needs Go 1.26.3 or newer, calque's deliberate
@@ -88,6 +88,7 @@ and the diff is empty.
 | **TypeScript**, on Dexie | **complete** — 28 of 28 files byte-identical |
 | **Go**, on ent and SQL | **complete** — 42 of 42 files byte-identical, and the replaced tree's own test suites pass against the generated code |
 | **the service contract**, as `.proto` | **complete** — the input the other two read, and it takes no backend ([why](docs/targets/service.md)) |
+| **Swift**, on GRDB | **not complete** — the record, its columns and its codecs, and no operation at all. Its output imports a `CalqueGRDB` module that is not in this repository, and no Swift is compiled anywhere in CI. It is registered and it generates; it is not a target to build on yet |
 
 Those counts come from the [reference tests](docs/development.md#reference-tests),
 which point at the deployment's private proto and output trees and therefore
@@ -96,7 +97,7 @@ than letting the skip pass for a pass, and the owner runs them locally before
 each tag. What CI does run is everything else — the committed golden corpus is
 the public half of the same gate.
 
-The two npm runtime packages are published from [`ts/`](ts). There is no Go
+The three npm runtime packages are published from [`ts/`](ts). There is no Go
 equivalent and none is needed — ent already is that layer, so the generated Go
 depends on calque for nothing at run time
 ([why](docs/targets/go.md#runtime)).
