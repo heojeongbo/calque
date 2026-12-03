@@ -9,7 +9,7 @@ In a repository with a go.mod, pin it as a [tool](https://go.dev/doc/modules/man
 — one recorded version, upgraded like any other dependency:
 
 ```sh
-go get -tool github.com/heojeongbo/calque@v0.7.2
+go get -tool github.com/heojeongbo/calque@v0.8.0
 ```
 
 ```yaml
@@ -22,7 +22,7 @@ plugins:
 ```
 
 In a repository with no go.mod, run it pinned —
-`local: [go, run, github.com/heojeongbo/calque@v0.7.2]` — never `@latest`: a
+`local: [go, run, github.com/heojeongbo/calque@v0.8.0]` — never `@latest`: a
 generator whose version nothing records produces trees two machines cannot
 agree on, which is the argument [versioning](docs/versioning.md) makes at
 length. Either way the machine needs Go 1.26.3 or newer, calque's deliberate
@@ -56,6 +56,10 @@ message User {
   };
 }
 ```
+
+Generated services can be extended with hand-written RPCs using the
+[`servicemerge`](servicemerge/README.md) Go package. It merges source text before
+protobuf compilation and rejects declaration collisions.
 
 ## Why
 
