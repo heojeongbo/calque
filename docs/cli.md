@@ -9,13 +9,30 @@ calque                  # what buf does: a request on stdin, a response on stdou
 calque config [flags]   # read calque.yaml and say what this build makes of it
 calque targets          # the targets and backends this binary knows
 calque version          # which calque this is
+calque proto export --out PATH # export this version's annotation sources
 ```
 
-None of the subcommands reads a request, and none of them generates anything.
+None of the subcommands reads a plugin request or generates application code.
 
 Typing `calque` at a terminal says so rather than rendering a
 `CodeGeneratorResponse` on it: protoc and buf always send a request, so an empty
 stdin means there is no build.
+
+## `calque proto export`
+
+```sh
+go tool github.com/heojeongbo/calque proto export --out .calque-proto
+```
+
+`--out` / `-o` is required. It creates a fresh directory containing `orm.proto`,
+all `orm/*.proto`, `README.md` and `LICENSE`, copied from this binary. Its parent
+must already exist. Existing directories, files and symlinks are rejected; a
+copy error leaves partial output for inspection and a nonzero exit status.
+
+Use the same Go tool pin for export and generation. There is no network fetch
+inside the command and no second schema version to select. It can run from any
+working directory, without a calque config. See [Dependencies](dependencies.md)
+for Buf setup, other proto imports and backend runtime dependencies.
 
 ## `calque config`
 
