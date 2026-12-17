@@ -9,7 +9,7 @@ In a repository with a go.mod, pin it as a [tool](https://go.dev/doc/modules/man
 — one recorded version, upgraded like any other dependency:
 
 ```sh
-go get -tool github.com/heojeongbo/calque@v0.8.0
+go get -tool github.com/heojeongbo/calque@v0.9.0
 ```
 
 ```yaml
@@ -22,7 +22,7 @@ plugins:
 ```
 
 In a repository with no go.mod, run it pinned —
-`local: [go, run, github.com/heojeongbo/calque@v0.8.0]` — never `@latest`: a
+`local: [go, run, github.com/heojeongbo/calque@v0.9.0]` — never `@latest`: a
 generator whose version nothing records produces trees two machines cannot
 agree on, which is the argument [versioning](docs/versioning.md) makes at
 length. Either way the machine needs Go 1.26.3 or newer, calque's deliberate
@@ -119,12 +119,14 @@ than a convention.
 
 ## Beyond the plugin
 
-buf runs calque with no arguments. A person can ask it three other things:
+buf runs calque with no arguments. A person can also inspect the tool and export
+its annotation sources:
 
 ```sh
 calque config       # read calque.yaml and say what this build makes of it
 calque targets      # the targets and backends this binary knows
 calque version      # which calque this is
+calque proto export --out .calque-proto # the matching public annotation sources
 ```
 
 `calque config` is the interesting one: it resolves and configures everything
@@ -141,6 +143,7 @@ See [the CLI](docs/cli.md).
 | [Proto conventions](docs/conventions.md) | how to lay a proto tree out — the names calque looks up, and which ones fail quietly |
 | [Configuration](docs/configuration.md) | `calque.yaml`, the plugin's `opt=` parameters and the `CALQUE_*` environment, in full |
 | [The command line](docs/cli.md) | what a person can ask calque, and why buf asks it nothing |
+| [Dependencies](docs/dependencies.md) | the versioned proto bundle and what each backend needs from its consumer |
 | [Architecture](docs/architecture.md) | how a request becomes files, and why the seams are where they are |
 | [Extending](docs/extending.md) | adding a target language or a storage backend |
 | [Service target](docs/targets/service.md) | the `.proto` contract the other two read |

@@ -53,6 +53,7 @@ func NewCmdRoot(r *gen.Registry, environ []string) *xli.Command {
 			NewCmdVersion(),
 			NewCmdTargets(r),
 			NewCmdConfig(r, environ),
+			NewCmdProto(),
 		},
 
 		// OnRun and not OnRunPass: it fires only when this command is the leaf,
